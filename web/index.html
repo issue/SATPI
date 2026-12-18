@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,134 +8,144 @@
 
 <!-- Sets the light/dark theme, so it has to be loaded before the page is drawn -->
 <script src="assets/js/theme.js"></script>
-<link rel="stylesheet" href="assets/css/bootstrap5.min.css">
 <link rel="stylesheet" href="assets/css/fontawesome.min.css">
-<link rel="stylesheet" href="assets/css/satpi5.css">
+<link rel="stylesheet" href="assets/css/satpi.css">
 <link rel="icon" type="image/png" href="assets/images/icons/sm.png">
+<link rel="icon" type="image/svg+xml" href="assets/images/icons/satpi.svg">
 
-<script src="assets/js/bootstrap5.bundle.min.js" defer></script>
 <script src="assets/js/menu.js"></script>
 <script src="assets/js/satpi.js"></script>
 </head>
 <body>
 <div id="menu"></div>
 
-<main class="container-lg">
+<main class="page">
 	<!-- Only shown when this page is opened through a public address, see the script below -->
-	<div id="exposureWarning" class="alert alert-warning alert-dismissible d-none" role="alert">
+	<div id="exposureWarning" class="banner" role="alert" hidden>
 		<span class="fas fa-exclamation-triangle"></span>
-		<strong>Careful:</strong> this page is opened through a public address
+		<span><strong>Careful:</strong> this page is opened through a public address
 		(<span id="exposureHost"></span>). SatPI has no authentication, so anyone who can reach
 		this address can change its settings and stop it. Do not expose SatPI to the internet,
-		use a VPN or restrict access with a firewall.
-		<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+		use a VPN or restrict access with a firewall.</span>
+		<button type="button" class="btn ghost sm" id="exposureClose">Close</button>
 	</div>
 
-	<div id="connectionLost" class="alert alert-warning d-none" role="alert">
+	<div id="connectionLost" class="banner" role="alert" hidden>
 		<span class="fas fa-exclamation-triangle"></span>
 		<span class="connection-message">No connection to the SatPI server, retrying...</span>
 	</div>
 
-	<div class="card">
-		<div class="card-header fw-semibold">Server Info Page</div>
-		<div class="table-responsive">
-			<table id="InfoPage" class="table table-sm table-striped mb-0">
-				<tbody>
-					<tr><th scope="row">Version</th><td data-info="version">...</td></tr>
-					<tr><th scope="row">Uptime</th><td data-info="uptime">...</td></tr>
-					<tr><th scope="row">UUID</th><td data-info="uuid">...</td></tr>
-					<tr><th scope="row">Boot ID</th><td data-info="bootid">...</td></tr>
-					<tr><th scope="row">Device ID</th><td data-info="deviceid">...</td></tr>
-					<tr><th scope="row">SSDP TTL</th><td data-info="ttl">...</td></tr>
-					<tr><th scope="row">IP Address</th><td data-info="ip">...</td></tr>
-					<tr><th scope="row">Bind IP Address</th><td data-info="bindip">...</td></tr>
-					<tr><th scope="row">RTSP Port</th><td data-info="rtspport">...</td></tr>
-					<tr><th scope="row">Satip Description XML</th><td data-info="xmldesc">...</td></tr>
-				</tbody>
-			</table>
-		</div>
-		<div class="card-footer d-flex gap-2">
-			<button class="btn btn-danger" type="button" data-bs-toggle="modal" data-bs-target="#StopDialog">
-				<span class="fas fa-power-off"></span> Stop
-			</button>
-			<button class="btn btn-warning" type="button" data-bs-toggle="modal" data-bs-target="#RestartDialog">
-				<span class="fas fa-redo"></span> Restart
-			</button>
-		</div>
+	<h1>Home</h1>
+
+	<div class="grid kpis">
+		<div class="card kpi"><div class="label"><span class="fas fa-clock"></span>Uptime</div><div class="value" id="uptime">...</div></div>
+		<div class="card kpi"><div class="label"><span class="fas fa-satellite-dish"></span>Active frontends</div><div class="value" id="active">...</div></div>
+		<div class="card kpi"><div class="label"><span class="fas fa-users"></span>Clients</div><div class="value" id="clients">...</div></div>
+		<div class="card kpi"><div class="label"><span class="fas fa-tachometer-alt"></span>Streamed</div><div class="value" id="rate">...</div></div>
+		<div class="card kpi"><div class="label"><span class="fas fa-exclamation-triangle"></span>CC errors</div><div class="value" id="ccerrors">...</div></div>
 	</div>
 
-	<p class="small text-body-secondary mt-3">
-		<span class="fas fa-shield-alt"></span>
-		No authentication: only use SatPI on a trusted network and do not expose it to the internet.
-	</p>
+	<div class="grid tuners" id="frontends"></div>
+
+	<div class="grid split">
+		<section class="card">
+			<div class="card-head">Server Info</div>
+			<div class="card-body">
+				<dl class="kv">
+					<dt>Version</dt><dd data-info="version">...</dd>
+					<dt>UUID</dt><dd class="mono" data-info="uuid">...</dd>
+					<dt>Boot ID</dt><dd data-info="bootid">...</dd>
+					<dt>Device ID</dt><dd data-info="deviceid">...</dd>
+					<dt>SSDP TTL</dt><dd data-info="ttl">...</dd>
+					<dt>IP Address</dt><dd class="mono" data-info="ip">...</dd>
+					<dt>Bind IP Address</dt><dd class="mono" data-info="bindip">...</dd>
+					<dt>RTSP Port</dt><dd class="mono" data-info="rtspport">...</dd>
+					<dt>HTTP Port</dt><dd class="mono" data-info="httpport">...</dd>
+					<dt>Satip Description XML</dt><dd><a id="xmldesc" href="desc.xml">...</a></dd>
+					<dt>Satip Channel list</dt><dd><a id="m3u" href="channellist.m3u">...</a></dd>
+				</dl>
+			</div>
+		</section>
+		<section class="card">
+			<div class="card-head">Server</div>
+			<div class="card-body grid">
+				<button class="btn" type="button" data-dialog="RestartDialog"><span class="fas fa-redo"></span> Restart</button>
+				<button class="btn danger" type="button" data-dialog="StopDialog"><span class="fas fa-power-off"></span> Stop</button>
+				<p class="small muted">
+					<span class="fas fa-shield-alt"></span>
+					No authentication: only use SatPI on a trusted network and do not expose it to the internet.
+				</p>
+			</div>
+		</section>
+	</div>
 </main>
 
-<!-- Stop Dialog -->
-<div class="modal fade" id="StopDialog" tabindex="-1" aria-labelledby="StopDialogTitle" aria-hidden="true">
-	<div class="modal-dialog modal-dialog-centered">
-		<div class="modal-content">
-			<div class="modal-header">
-				<h4 class="modal-title fs-5" id="StopDialogTitle">Stop SatPI Server?</h4>
-				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-			</div>
-			<div class="modal-body">
-				Are you sure?
-			</div>
-			<div class="modal-footer">
-				<button type="button" class="btn btn-danger" data-command="STOP">Yes</button>
-				<button type="button" class="btn btn-success" data-bs-dismiss="modal">No</button>
-			</div>
+<dialog id="StopDialog" aria-labelledby="StopDialogTitle">
+	<form method="dialog">
+		<div class="card-body">
+			<h2 id="StopDialogTitle">Stop SatPI Server?</h2>
+			<p>All streams stop, and this page does not work until SatPI is started again on the device.</p>
 		</div>
-	</div>
-</div>
+		<div class="card-foot">
+			<button class="btn" value="cancel" autofocus>Cancel</button>
+			<button class="btn danger solid" value="STOP">Stop</button>
+		</div>
+	</form>
+</dialog>
 
-<!-- Restart Dialog -->
-<div class="modal fade" id="RestartDialog" tabindex="-1" aria-labelledby="RestartDialogTitle" aria-hidden="true">
-	<div class="modal-dialog modal-dialog-centered">
-		<div class="modal-content">
-			<div class="modal-header">
-				<h4 class="modal-title fs-5" id="RestartDialogTitle">Restart SatPI Server?</h4>
-				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-			</div>
-			<div class="modal-body">
-				Are you sure?
-			</div>
-			<div class="modal-footer">
-				<button type="button" class="btn btn-danger" data-command="RESTART">Yes</button>
-				<button type="button" class="btn btn-success" data-bs-dismiss="modal">No</button>
-			</div>
+<dialog id="RestartDialog" aria-labelledby="RestartDialogTitle">
+	<form method="dialog">
+		<div class="card-body">
+			<h2 id="RestartDialogTitle">Restart SatPI Server?</h2>
+			<p>The streams stop for a few seconds.</p>
 		</div>
-	</div>
-</div>
+		<div class="card-foot">
+			<button class="btn" value="cancel" autofocus>Cancel</button>
+			<button class="btn danger solid" value="RESTART">Restart</button>
+		</div>
+	</form>
+</dialog>
 
 <script>
 	'use strict';
 
+	const esc = SatPI.escapeHtml;
+	const xmlText = SatPI.xmlText;
+
+	// Number of values in the graph of a frontend
+	const HISTORY = 40;
+	// Per frontend: the streamed data (MB) at the last load, and the Mbit/s of the last loads
+	const streamed = {};
+	let frontendCount = -1;
+
 	// Stop or restart SatPI. This is a POST with a header that a page of another site can not
 	// send, so such a page can not stop SatPI. The server may be gone before it answers.
-	async function sendCommand(command, dialog) {
-		const modal = bootstrap.Modal.getInstance(dialog);
-		if (modal) {
-			modal.hide();
-		}
+	async function sendCommand(command) {
 		try {
 			await fetch(command, { method: 'POST', headers: { 'X-Requested-With': 'SatPI' } });
 		} catch (e) {
 			// Ignore, the connection warning is shown when the server does not answer anymore
 		}
 	}
-	document.querySelectorAll('[data-command]').forEach(function (button) {
+	document.querySelectorAll('[data-dialog]').forEach(function (button) {
+		const dialog = document.getElementById(button.dataset.dialog);
 		button.addEventListener('click', function () {
-			sendCommand(button.dataset.command, button.closest('.modal'));
+			if (typeof dialog.showModal === 'function') {
+				dialog.returnValue = '';
+				dialog.showModal();
+			} else if (window.confirm(dialog.querySelector('h2').textContent)) {
+				sendCommand(dialog.querySelector('button[value]:not([value="cancel"])').value);
+			}
+		});
+		dialog.addEventListener('close', function () {
+			if (dialog.returnValue === 'STOP' || dialog.returnValue === 'RESTART') {
+				sendCommand(dialog.returnValue);
+			}
 		});
 	});
 
-	// Set the text of one cell, only when it is changed
 	function setInfo(name, text) {
-		const cell = document.querySelector('[data-info="' + name + '"]');
-		if (cell && cell.textContent !== text) {
-			cell.textContent = text;
-		}
+		SatPI.setText(document.querySelector('[data-info="' + name + '"]'), text);
 	}
 
 	function formatUptime(seconds) {
@@ -143,35 +153,166 @@
 		const days = Math.floor(total / 86400);
 		const hours = Math.floor((total % 86400) / 3600);
 		const min = Math.floor((total % 3600) / 60);
-		const sec = Math.floor(total % 60);
-		return days + ' days ' + hours + ' hours ' + min + ' min ' + sec + ' sec';
+		return days + 'd ' + hours + 'h ' + min + 'm';
 	}
 
-	// Show a 'Show' button to the SAT>IP description XML
-	function setDescriptionLink(url) {
-		const cell = document.querySelector('[data-info="xmldesc"]');
-		if (!cell) {
-			return;
-		}
-		let link = cell.querySelector('a');
-		if (!link) {
-			link = document.createElement('a');
-			link.className = 'btn btn-info btn-sm';
-			link.setAttribute('role', 'button');
-			link.textContent = 'Show';
-			cell.replaceChildren(link);
-		}
+	function setLink(id, url, text) {
+		const link = document.getElementById(id);
 		if (link.getAttribute('href') !== url) {
 			link.setAttribute('href', url);
 		}
+		SatPI.setText(link, text);
+	}
+
+	// The tuning of a frontend, like 'DVB-S2 · 11494 MHz H · 22000 kS/s'
+	function tuning(stream) {
+		const parts = [];
+		const delsys = xmlText(stream, 'delsys');
+		const freq = Number(xmlText(stream, 'tunefreq'));
+		const symbol = Number(xmlText(stream, 'tunesymbol'));
+		if (delsys !== '') {
+			parts.push(delsys);
+		}
+		if (freq > 0) {
+			parts.push(+(freq / 1000).toFixed(3) + ' MHz' + (xmlText(stream, 'pol') ? ' ' + xmlText(stream, 'pol') : ''));
+		}
+		if (symbol > 0) {
+			parts.push(+(symbol / 1000).toFixed(1) + ' kS/s');
+		}
+		return parts.join(' \u00b7 ');
+	}
+
+	// The clients of a frontend
+	function clients(stream) {
+		return Array.from(stream.getElementsByTagName('owner')).map(function (owner) {
+			return owner.textContent;
+		}).filter(function (owner) {
+			return owner !== '' && owner !== '0.0.0.0';
+		});
+	}
+
+	// Mbit/s of a frontend since the last load (the streamed MB of all its clients)
+	function updateRate(stream, now) {
+		let mb = 0;
+		Array.from(stream.node.getElementsByTagName('clientPayload')).forEach(function (payload) {
+			mb += Number(payload.textContent) || 0;
+		});
+		let info = streamed[stream.id];
+		if (!info) {
+			info = streamed[stream.id] = { mb: mb, time: now, rate: 0, history: [] };
+		} else {
+			const seconds = (now - info.time) / 1000;
+			info.rate = (mb >= info.mb && seconds > 0) ? (mb - info.mb) * 8.388608 / seconds : 0;
+			info.mb = mb;
+			info.time = now;
+		}
+		info.history.push(info.rate);
+		if (info.history.length > HISTORY) {
+			info.history.shift();
+		}
+		return info;
+	}
+
+	function frontendCard(stream) {
+		return '<article class="card tuner" data-stream="' + stream.id + '">' +
+			'<div class="card-head"><div class="title">Frontend ' + esc(stream.index) + '<span data-f="name"></span></div>' +
+			'<span class="pill" data-f="state"></span></div>' +
+			'<div class="card-body">' +
+			'<div><div class="channel" data-f="channel"></div><div class="small muted" data-f="tuning"></div></div>' +
+			'<div class="meter"><span class="muted">Signal</span><div class="track"><div class="fill" data-f="signal"></div></div><span class="num" data-f="signalText"></span></div>' +
+			'<div class="meter"><span class="muted">Quality</span><div class="track"><div class="fill" data-f="snr"></div></div><span class="num" data-f="snrText"></span></div>' +
+			'<svg class="spark" viewBox="0 0 ' + (HISTORY - 1) + ' 36" preserveAspectRatio="none" aria-hidden="true"><polygon data-f="area"/><polyline data-f="line"/></svg>' +
+			'</div>' +
+			'<div class="card-foot"><span data-f="client"></span><a href="frontend.html#' + stream.id + '">Details</a></div>' +
+			'</article>';
+	}
+
+	// Signal level (0 - 240) and quality (0 - 15) in percent
+	function setMeter(card, name, percent, active) {
+		const fill = card.querySelector('[data-f="' + name + '"]');
+		fill.style.width = (active ? percent : 0) + '%';
+		fill.className = 'fill' + (percent < 35 ? ' bad' : (percent < 60 ? ' warn' : ''));
+		SatPI.setText(card.querySelector('[data-f="' + name + 'Text"]'), active ? percent + '%' : '-');
+	}
+
+	function updateFrontend(card, stream, info) {
+		const node = stream.node;
+		const field = (name) => card.querySelector('[data-f="' + name + '"]');
+		const state = SatPI.streamState(node);
+		const label = SatPI.STATE_LABEL[state];
+		const active = state === 'streaming' || state === 'tuning';
+
+		card.classList.toggle('idle', !active);
+		SatPI.setText(field('name'), xmlText(node, 'frontendname'));
+		field('state').className = 'pill ' + label[0];
+		SatPI.setText(field('state'), label[1]);
+
+		// Without the SDT the names are 'Not Found'
+		const name = (tag) => (xmlText(node, tag) === 'Not Found') ? '' : xmlText(node, tag);
+		const channel = name('channelname');
+		const network = name('networkname');
+		SatPI.setText(field('channel'), active ? (channel || 'Unknown channel') + (network ? ' \u00b7 ' + network : '') :
+			(state === 'disabled' ? 'Turned off' : 'No stream'));
+		SatPI.setText(field('tuning'), active ? tuning(node) : xmlText(node, 'type'));
+
+		setMeter(card, 'signal', Math.round(Number(xmlText(node, 'signal')) / 240 * 100), active);
+		setMeter(card, 'snr', Math.round(Number(xmlText(node, 'snr')) / 15 * 100), active);
+
+		const max = Math.max(1, ...info.history);
+		const points = info.history.map(function (rate, i) {
+			return (i + HISTORY - info.history.length) + ',' + (36 - rate / max * 32).toFixed(1);
+		}).join(' ');
+		field('line').setAttribute('points', points);
+		const first = HISTORY - info.history.length;
+		field('area').setAttribute('points', first + ',36 ' + points + ' ' + (HISTORY - 1) + ',36');
+
+		const owners = active ? clients(node) : [];
+		const agent = xmlText(node, 'userAgent');
+		SatPI.setText(field('client'), owners.length === 0 ? 'No client' :
+			owners.join(', ') + (agent ? ' \u00b7 ' + agent : '') + ' \u00b7 ' + info.rate.toFixed(1) + ' Mbit/s');
 	}
 
 	// Called with every loaded SatPI.xml
 	function onData(xml) {
-		const text = (...path) => SatPI.xmlText(xml, ...path);
+		const text = (...path) => xmlText(xml, ...path);
+		const now = Date.now();
+		const list = SatPI.streams(xml);
+		const container = document.getElementById('frontends');
+
+		if (list.length !== frontendCount) {
+			frontendCount = list.length;
+			container.innerHTML = list.length === 0 ? '<div class="card empty">No frontends found</div>' :
+				list.map(frontendCard).join('');
+		}
+
+		let active = 0;
+		let rate = 0;
+		let ccErrors = 0;
+		const owners = new Set();
+		list.forEach(function (stream) {
+			const info = updateRate(stream, now);
+			const state = SatPI.streamState(stream.node);
+			if (state === 'streaming' || state === 'tuning') {
+				++active;
+				rate += info.rate;
+				clients(stream.node).forEach(function (owner) {
+					owners.add(owner);
+				});
+			}
+			ccErrors += Number(xmlText(stream.node, 'totalCCErrors')) || 0;
+			const card = container.querySelector('[data-stream="' + stream.id + '"]');
+			if (card) {
+				updateFrontend(card, stream, info);
+			}
+		});
+
+		SatPI.setText(document.getElementById('uptime'), formatUptime(text('appdata', 'uptime')));
+		document.getElementById('active').innerHTML = active + '<small> / ' + list.length + '</small>';
+		SatPI.setText(document.getElementById('clients'), owners.size);
+		document.getElementById('rate').innerHTML = rate.toFixed(1) + '<small> Mbit/s</small>';
+		SatPI.setText(document.getElementById('ccerrors'), ccErrors);
 
 		setInfo('version', text('appdata', 'appversion'));
-		setInfo('uptime', formatUptime(text('appdata', 'uptime')));
 		setInfo('uuid', text('appdata', 'uuid'));
 		setInfo('bootid', text('ssdp', 'bootID'));
 		setInfo('deviceid', text('ssdp', 'deviceID'));
@@ -179,16 +320,13 @@
 		setInfo('ip', text('configdata', 'ipaddress', 'value'));
 		setInfo('bindip', text('configdata', 'bindipaddress', 'value'));
 		setInfo('rtspport', text('configdata', 'rtspport', 'value'));
+		setInfo('httpport', text('configdata', 'httpport', 'value'));
 
-		const ip = text('configdata', 'ipaddress', 'value');
-		const port = text('configdata', 'httpport', 'value');
+		const base = 'http://' + text('configdata', 'ipaddress', 'value') + ':' + text('configdata', 'httpport', 'value') + '/';
 		const xmldesc = text('configdata', 'xmldesc', 'value');
-		setDescriptionLink('http://' + ip + ':' + port + '/' + xmldesc);
-	}
-
-	// Show a warning when the server can not be reached (stopped, restarting)
-	function onStatus(ok) {
-		document.getElementById('connectionLost').classList.toggle('d-none', ok);
+		const m3u = text('configdata', 'xsatipm3u', 'value');
+		setLink('xmldesc', base + xmldesc, xmldesc);
+		setLink('m3u', base + m3u, m3u);
 	}
 
 	// Is this a name or address of a private (local) network?
@@ -229,8 +367,9 @@
 		}
 		const warning = document.getElementById('exposureWarning');
 		document.getElementById('exposureHost').textContent = location.hostname;
-		warning.classList.remove('d-none');
-		warning.addEventListener('closed.bs.alert', function () {
+		warning.hidden = false;
+		document.getElementById('exposureClose').addEventListener('click', function () {
+			warning.hidden = true;
 			try {
 				localStorage.setItem(key, 'yes');
 			} catch (e) {
@@ -245,7 +384,7 @@
 	showExposureWarning();
 
 	// Refresh the info each 2 seconds
-	SatPI.poll('SatPI.xml', onData, onStatus, 2000);
+	SatPI.poll('SatPI.xml', onData, null, 2000);
 </script>
 
 </body>

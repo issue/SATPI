@@ -281,6 +281,10 @@ bool HttpServer::methodGet(SocketClient &client, bool headOnly) {
 				} else if ((file.find(".png") != std::string::npos) ||
 				           (file.find(".ico") != std::string::npos)) {
 					getHtmlBodyWithContent(htmlBody, HTML_OK, file, CONTENT_TYPE_PNG, docTypeSize, 0);
+				} else if (file.find(".jpg") != std::string::npos) {
+					getHtmlBodyWithContent(htmlBody, HTML_OK, file, CONTENT_TYPE_JPG, docTypeSize, 0);
+				} else if (file.find(".svg") != std::string::npos) {
+					getHtmlBodyWithContent(htmlBody, HTML_OK, file, CONTENT_TYPE_SVG, docTypeSize, 0);
 				} else {
 					getHtmlBodyWithContent(htmlBody, HTML_OK, file, CONTENT_TYPE_HTML, docTypeSize, 0);
 				}

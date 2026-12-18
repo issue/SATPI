@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,78 +8,66 @@
 
 <!-- Sets the light/dark theme, so it has to be loaded before the page is drawn -->
 <script src="assets/js/theme.js"></script>
-<link rel="stylesheet" href="assets/css/bootstrap5.min.css">
 <link rel="stylesheet" href="assets/css/fontawesome.min.css">
-<link rel="stylesheet" href="assets/css/satpi5.css">
+<link rel="stylesheet" href="assets/css/satpi.css">
 <link rel="icon" type="image/png" href="assets/images/icons/sm.png">
+<link rel="icon" type="image/svg+xml" href="assets/images/icons/satpi.svg">
 
-<script src="assets/js/bootstrap5.bundle.min.js" defer></script>
 <script src="assets/js/menu.js"></script>
 <script src="assets/js/satpi.js"></script>
-<!-- Shared with the other pages: creates the input fields and posts the changes -->
-<script src="assets/js/postxmldoc.js"></script>
-<script src="assets/js/addtableentry.js"></script>
+<!-- Shared with the other pages: creates the input fields and saves the changes -->
+<script src="assets/js/settings.js"></script>
 <script src="assets/js/utils.js"></script>
 </head>
 <body>
 <div id="menu"></div>
 
-<main class="container-lg">
-	<div id="connectionLost" class="alert alert-warning d-none" role="alert">
+<main class="page">
+	<div id="connectionLost" class="banner" role="alert" hidden>
 		<span class="fas fa-exclamation-triangle"></span>
 		<span class="connection-message">No connection to the SatPI server, retrying...</span>
 	</div>
 
-	<ul id="tabs" class="nav nav-tabs mb-3"></ul>
-	<div id="content"><div class="text-body-secondary">Loading...</div></div>
+	<h1>Frontend</h1>
+
+	<div id="tabs" class="tabs"></div>
+	<div id="content" class="stack"><div class="muted">Loading...</div></div>
 </main>
 
 <script>
 	'use strict';
 
-	// These globals are used by the shared input handlers (addtableentry.js)
-	var filename = 'SatPI.xml';
-	var xmlLoaded = null;
-	var autoload = 1;
+	let lastXml = null;
 
-	// The stream (tab) that is shown, like 'stream1'
-	let currentStream = 'stream1';
-	// Number of tabs that are created
-	let tabCount = 0;
-
-	// One card with a table. Nothing is returned when there are no rows (not available).
+	// One card with rows. Nothing is returned when there are no rows (not available).
 	function section(title, rows) {
 		if (rows === '') {
 			return '';
 		}
-		return '<div class="card mb-3">' +
-			'<div class="card-header fw-semibold">' + title + '</div>' +
-			'<div class="table-responsive">' +
-			'<table class="table table-sm table-striped align-middle table-config mb-0"><tbody>' +
-			rows + '</tbody></table></div></div>';
+		return '<section class="card"><div class="card-head">' + title + '</div><div class="fields">' + rows + '</div></section>';
 	}
 
-	function urlRow(label, url) {
-		if (url === '') {
+	// A group of settings that can be opened and closed
+	function group(title, rows, open) {
+		if (rows === '') {
 			return '';
 		}
-		const escaped = SatPI.escapeHtml(url);
-		return '<tr><td>' + label + '</td><td><a href="' + escaped + '" title="' + escaped + '">URL Link</a></td></tr>';
+		return '<details class="group" data-group="' + title + '"' + (open ? ' open' : '') + '><summary>' + title +
+			'<span class="fas fa-chevron-right"></span></summary><div class="fields">' + rows + '</div></details>';
 	}
 
-	function buildContent(xmlDoc) {
+	function buildContent(xmlDoc, currentStream) {
 		const visibleStream = xmlDoc.getElementsByTagName(currentStream)[0];
 		if (!visibleStream) {
-			return '<div class="text-body-secondary">This frontend is not available</div>';
+			return '<div class="muted">This frontend is not available</div>';
 		}
 		const streamID = currentStream + ' ';
-		const entry = (label, tag) => addTableLineEntry(label, xmlDoc, streamID + tag);
+		const entry = (label, tag) => SatPISettings.row(label, xmlDoc, streamID + tag);
 		const has = (tag) => visibleStream.getElementsByTagName(tag).length > 0;
 		let page = '';
 
 		page += section('Frontend Info',
 			entry('Stream Index', 'streamindex') +
-			entry('Enable', 'enable') +
 			entry('Attached', 'attached') +
 			entry('Type', 'type') +
 			entry('Name', 'frontendname') +
@@ -88,14 +76,8 @@
 			entry('Symbol Rate Range', 'symbol') +
 			entry('Linux DVB API version', 'dvbversion'));
 
-		let streamURL = '';
-		try {
-			streamURL = buildStreamURL(xmlDoc, streamID);
-		} catch (e) {
-			// Not all tune information is available (yet)
-		}
 		page += section('Stream Info',
-			urlRow('Stream URL', streamURL) +
+			'<div class="field"><span>Stream URL</span><div><a id="streamURL" hidden>URL Link</a></div></div>' +
 			entry('Owner', 'owner') +
 			entry('RTP Port', 'rtpPort') +
 			entry('RTCP Port', 'rtcpPort') +
@@ -103,7 +85,7 @@
 			entry('Session ID', 'ownerSessionID') +
 			entry('User-Agent', 'userAgent') +
 			entry('RTP packet count', 'spc') +
-			entry('RTP streamed (MB)', 'payload'));
+			entry('RTP streamed (MB)', 'clientPayload'));
 
 		let monitorRows = '';
 		if (has('tunefreq')) {
@@ -120,10 +102,10 @@
 				entry('Polarization', 'pol'));
 			monitorRows +=
 				entry('Status', 'status') +
-				entry('Signal Strength', 'signal') +
-				entry('snr', 'snr') +
-				entry('ber', 'ber') +
-				entry('unc', 'unc');
+				entry('Signal Strength (0 - 240)', 'signal') +
+				entry('SNR (0 - 15)', 'snr') +
+				entry('BER', 'ber') +
+				entry('UNC', 'unc');
 		}
 		if (has('filter')) {
 			monitorRows +=
@@ -132,25 +114,27 @@
 		}
 		page += section('Monitor Info', monitorRows);
 
-		page += section('Configuration',
+		let settings = '';
+		settings += group('Configuration',
+			entry('Enable', 'enable') +
 			entry('DVR Buffer (MB)', 'dvrbuffer') +
 			entry('RTCP Signal Update Freq', 'rtcpSignalUpdate') +
 			entry('Internal Software Pid Filtering', 'internalPidFiltering') +
 			entry('Filter PCR for timing', 'filterPCR') +
 			entry('Emulate \'pids=all\': By opening \'All\' PMT in PAT and ES in PMT', 'emulatePIDSAll') +
 			entry('Emulate \'pids=all\': Total PID to open', 'emuTotalPIDBuget') +
-			entry('Emulate \'pids=all\': Total PMT to open ', 'emuPMTBudget') +
+			entry('Emulate \'pids=all\': Total PMT to open', 'emuPMTBudget') +
 			entry('Emulate \'pids=all\': Open ECM with CA-ID (decimal, 0 = All)', 'filterCAID') +
 			entry('Wait On Tuning Lock Timeout (ms)', 'waitOnLockTimeout') +
-			entry('Force Old Styte Signal Status', 'forceOldStyleStatus') +
+			entry('Force Old Style Signal Status', 'forceOldStyleStatus') +
 			entry('Turn off LNB Voltage during teardown', 'turnoffLNBPower') +
 			entry('Enable slightly higher LNB Voltage', 'higherLnbVoltage') +
 			entry('List of PIDs to add to requests (CSV)', 'addUserPids') +
 			entry('Maximum DVBCSA Batch Size', 'dvbcsa_bs_batch_size') +
-			entry('ICAM enabled in libdvbcsa', 'icamEnabled'));
+			entry('ICAM enabled in libdvbcsa', 'icamEnabled'), true);
 
 		if (has('transformation')) {
-			page += section('Transformation Info',
+			settings += group('Transformation',
 				entry('Transformation enable', 'transformEnable') +
 				entry('Advertise as', 'advertiseAsType') +
 				entry('Transformation Mapping M3U', 'transformM3U') +
@@ -158,7 +142,7 @@
 		}
 
 		if (has('fbc')) {
-			page += section('FBC Configuration',
+			settings += group('FBC Configuration',
 				entry('FBC Input Connection', 'fbcConnection') +
 				entry('FBC Linked', 'fbcLinked') +
 				entry('Send DiSEqC Via Linked Root Tuner', 'sendDiSEqcViaRootTuner') +
@@ -179,7 +163,7 @@
 					entry('Delay after write', 'delayAfterWrite') +
 					entry('PIN (256 disabled)', 'pin');
 			}
-			page += section('DiSEqC Configuration', rows);
+			settings += group('DiSEqC Configuration', rows);
 		}
 
 		const lnbCount = visibleStream.getElementsByTagName('lnbtype').length;
@@ -187,118 +171,56 @@
 			let rows = '';
 			for (let i = 1; i <= lnbCount; ++i) {
 				const lnb = 'lnb' + i + ' ';
-				rows += '<tr><th colspan="2" class="bg-body-secondary">LNB ' + i + '</th></tr>';
+				rows += '<div class="field-head">LNB ' + i + '</div>';
 				rows += entry('Lof High (MHz)', lnb + 'lofHigh');
 				rows += entry('Lof Low (MHz)', lnb + 'lofLow');
 				rows += entry('Lof Switch (MHz)', lnb + 'lofSwitch');
 			}
-			page += section('LNB Configuration', rows);
+			settings += group('LNB Configuration', rows);
+		}
+
+		if (settings !== '') {
+			page += '<section class="card"><div class="card-head">Settings</div>' + settings + '</section>';
 		}
 		return page;
 	}
 
-	// Create a tab for each frontend (only when the number of frontends is changed) and show
-	// which frontends are active (green) and which are not (red)
-	function updateTabs(xmlDoc) {
-		const count = xmlDoc.getElementsByTagName('streamindex').length;
-		if (count !== tabCount) {
-			tabCount = count;
-			let tabs = '';
-			for (let i = 1; i <= count; ++i) {
-				const streamIndex = SatPI.xmlText(xmlDoc, 'stream' + i, 'streamindex');
-				tabs += '<li class="nav-item"><button type="button" class="nav-link" data-stream="stream' +
-					streamIndex + '">Frontend ' + streamIndex +
-					' <span class="fas fa-circle text-danger ms-1 small" role="img" aria-label="Not active" title="Not active"></span></button></li>';
-			}
-			document.getElementById('tabs').innerHTML = tabs;
-		}
-		document.querySelectorAll('#tabs .nav-link').forEach(function (button) {
-			const attached = SatPI.xmlText(xmlDoc, button.dataset.stream, 'attached') === 'yes';
-			const dot = button.querySelector('.fas');
-			dot.classList.toggle('text-success', attached);
-			dot.classList.toggle('text-danger', !attached);
-			dot.setAttribute('aria-label', attached ? 'Active' : 'Not active');
-			dot.setAttribute('title', attached ? 'Active' : 'Not active');
-		});
-		markActiveTab();
-	}
-
-	function markActiveTab() {
-		document.querySelectorAll('#tabs .nav-link').forEach(function (button) {
-			const active = button.dataset.stream === currentStream;
-			button.classList.toggle('active', active);
-			button.setAttribute('aria-selected', active ? 'true' : 'false');
-			if (active) {
-				button.setAttribute('aria-current', 'page');
-			} else {
-				button.removeAttribute('aria-current');
-			}
-		});
-	}
-
-	function render() {
-		// While an input field has the focus (autoload is 0) do not replace the fields
-		if (autoload !== 1 || xmlLoaded === null) {
+	function updateStreamURL(xmlDoc, currentStream) {
+		const link = document.getElementById('streamURL');
+		if (!link) {
 			return;
 		}
-		const content = document.getElementById('content');
-		content.innerHTML = buildContent(xmlLoaded);
-		// The input fields are generated by addtableentry.js, give them the Bootstrap 5 look
-		SatPI.styleInputs(content);
+		let url = '';
+		try {
+			url = buildStreamURL(xmlDoc, currentStream + ' ');
+		} catch (e) {
+			// Not all tune information is available (yet)
+		}
+		link.hidden = url === '';
+		if (link.getAttribute('href') !== url) {
+			link.setAttribute('href', url);
+			link.title = url;
+		}
 	}
 
-	function selectStream(stream) {
-		if (!/^stream\d+$/.test(stream)) {
+	function render(force) {
+		const stream = tabs.current();
+		if (lastXml === null || stream === null) {
 			return;
 		}
-		currentStream = stream;
-		history.replaceState(null, '', '#' + stream);
-		markActiveTab();
-		render();
+		SatPISettings.render(document.getElementById('content'), buildContent(lastXml, stream), lastXml, force);
+		updateStreamURL(lastXml, stream);
 	}
+
+	const tabs = SatPI.frontendTabs(function () {
+		render(true);
+	}, SatPISettings.confirmLeave);
 
 	// Called with every loaded SatPI.xml
 	function onData(xml) {
-		// The tabs (and which frontends are active) can always be updated
-		updateTabs(xml);
-		// While an input field has the focus (autoload is 0) do not replace the fields
-		if (autoload !== 1) {
-			return;
-		}
-		xmlLoaded = xml;
-		render();
-	}
-
-	// Show a warning when the server can not be reached (stopped, restarting)
-	function onStatus(ok) {
-		document.getElementById('connectionLost').classList.toggle('d-none', ok);
-	}
-
-	document.getElementById('tabs').addEventListener('click', function (event) {
-		const button = event.target.closest('button[data-stream]');
-		if (button) {
-			selectStream(button.dataset.stream);
-		}
-	});
-
-	// Also show the frontend that is in the URL (like frontend.html#stream2)
-	function streamFromHash() {
-		let hash = '';
-		try {
-			hash = decodeURIComponent(location.hash.substring(1)).trim();
-		} catch (e) {
-			// Invalid URL
-		}
-		return /^stream\d+$/.test(hash) ? hash : null;
-	}
-	window.addEventListener('hashchange', function () {
-		const stream = streamFromHash();
-		if (stream !== null) {
-			selectStream(stream);
-		}
-	});
-	if (streamFromHash() !== null) {
-		currentStream = streamFromHash();
+		lastXml = xml;
+		tabs.update(xml);
+		render(false);
 	}
 
 	// make menu
@@ -306,7 +228,7 @@
 	setMenuItemActive('frontend');
 
 	// Refresh the frontend info each 2 seconds
-	SatPI.poll(filename, onData, onStatus, 2000);
+	SatPI.poll('SatPI.xml', onData, null, 2000);
 </script>
 
 </body>

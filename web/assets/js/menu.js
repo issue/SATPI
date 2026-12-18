@@ -1,16 +1,14 @@
-// Shared navigation bar. The markup works with Bootstrap 4 (data-toggle) and with
-// Bootstrap 5 (data-bs-toggle), only the attributes of the used version are read.
+// Shared navigation (a sidebar, a bar at the bottom on small screens).
 
-// The logo in the navigation bar (a dish with signal waves, the same drawing as
-// assets/images/icons/satpi.svg, but without the background and the name). It is part of
-// the page, so it does not need another file.
+// The logo in the navigation (a dish with signal waves, the same drawing as
+// assets/images/icons/satpi.svg, but without the background and the name).
 var SATPI_LOGO =
-	'<svg class="me-2 mr-2" width="23" height="30" viewBox="24 -7 75 98" aria-hidden="true" focusable="false">' +
-	'<path d="M50 64 V88 M38 88 H62" fill="none" stroke="#dce9f7" stroke-width="4" stroke-linecap="round"/>' +
+	'<svg width="23" height="30" viewBox="24 -7 75 98" aria-hidden="true" focusable="false">' +
+	'<path d="M50 64 V88 M38 88 H62" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity="0.5"/>' +
 	'<g transform="rotate(35 50 50)">' +
-	'<path d="M20 50 Q50 84 80 50 Z" fill="#dce9f7"/>' +
-	'<ellipse cx="50" cy="50" rx="30" ry="7" fill="#8fb8e6"/>' +
-	'<path d="M50 50 V14" fill="none" stroke="#dce9f7" stroke-width="3" stroke-linecap="round"/>' +
+	'<path d="M20 50 Q50 84 80 50 Z" fill="#8fb8e6"/>' +
+	'<ellipse cx="50" cy="50" rx="30" ry="7" fill="#1f6feb"/>' +
+	'<path d="M50 50 V14" fill="none" stroke="#8fb8e6" stroke-width="3" stroke-linecap="round"/>' +
 	'<circle cx="50" cy="12" r="4.5" fill="#ffb703"/>' +
 	'</g>' +
 	'<g fill="none" stroke="#ffb703" stroke-width="4" stroke-linecap="round">' +
@@ -20,59 +18,69 @@ var SATPI_LOGO =
 	'</g>' +
 	'</svg>';
 
+// [id, icon (Font Awesome), label, short label (small screens), link]. The items after 'more' are not shown on small screens.
+var SATPI_MENU = [
+	['index', 'fa-home', 'Home', 'Home', 'index.html'],
+	['frontendoverview', 'fa-binoculars', 'Frontend Overview', 'Overview', 'frontendoverview.html'],
+	['frontend', 'fa-stream', 'Frontend', 'Frontend', 'frontend.html'],
+	['tables', 'fa-table', 'Tables', 'Tables', 'tables.html'],
+	['log', 'fa-list-alt', 'Log', 'Log', 'log.html'],
+	['config', 'fa-cogs', 'Configure', 'Config', 'config.html'],
+	'more',
+	['wiki', 'fa-question', 'Wiki', 'Wiki', 'https://github.com/Barracuda09/SATPI/wiki'],
+	['contact', 'fa-envelope-open', 'Contact', 'Contact', 'contact.html'],
+	['about', 'fa-info-circle', 'About', 'About', 'about.html']
+];
+
 function buildmenu() {
-	var menu = "";
-	menu += "<nav class=\"navbar navbar-expand-lg bg-dark navbar-dark fixed-top px-3\" data-bs-theme=\"dark\">";
-	menu +=   "<a class=\"navbar-brand d-flex align-items-center\" href=\"https://github.com/Barracuda09/SATPI\">" + SATPI_LOGO + "SatPI</a>";
-	menu +=   "<button class=\"navbar-toggler\" type=\"button\" data-toggle=\"collapse\" data-target=\"#SatPINavbar\" data-bs-toggle=\"collapse\" data-bs-target=\"#SatPINavbar\" aria-controls=\"SatPINavbar\" aria-expanded=\"false\" aria-label=\"Toggle navigation\">";
-	menu +=     "<span class=\"navbar-toggler-icon\"></span>";
-	menu +=   "</button>";
-	menu +=   "<div class=\"collapse navbar-collapse\" id=\"SatPINavbar\">";
-	menu +=     "<ul class=\"navbar-nav mr-auto me-auto\">";
-	menu +=       "<li class=\"nav-item\" id=\"index\"            ><a class=\"nav-link\" href=\"index.html\"><span class=\"fas fa-home\"></span> Home</a></li>";
-	menu +=       "<li class=\"nav-item\" id=\"log\"              ><a class=\"nav-link\" href=\"log.html\"><span class=\"fas fa-list-alt\"></span> Log</a></li>";
-	menu +=       "<li class=\"nav-item\" id=\"frontendoverview\" ><a class=\"nav-link\" href=\"frontendoverview.html\"><span class=\"fas fa-binoculars\"></span> Frontend Overview</a></li>";
-	menu +=       "<li class=\"nav-item\" id=\"frontend\"         ><a class=\"nav-link\" href=\"frontend.html\"><span class=\"fas fa-stream\"></span> Frontend</a></li>";
-	menu +=       "<li class=\"nav-item\" id=\"tables\"           ><a class=\"nav-link\" href=\"tables.html\"><span class=\"fas fa-table\"></span> Tables</a></li>";
-	menu +=       "<li class=\"nav-item\" id=\"config\"           ><a class=\"nav-link\" href=\"config.html\"><span class=\"fas fa-cogs\"></span> Configure</a></li>";
-	menu +=       "<li class=\"nav-item\" id=\"wiki\"             ><a class=\"nav-link\" href=\"https://github.com/Barracuda09/SATPI/wiki\"><span class=\"fas fa-question\"></span> Wiki</a></li>";
-	menu +=       "<li class=\"nav-item\" id=\"contact\"          ><a class=\"nav-link\" href=\"contact.html\"><span class=\"fas fa-envelope-open\"></span> Contact</a></li>";
-	menu +=       "<li class=\"nav-item\" id=\"about\"            ><a class=\"nav-link\" href=\"about.html\"><span class=\"fas fa-info-circle\"></span> About</a></li>";
-	menu +=     "</ul>";
-	menu +=     "<span class=\"navbar-text small-text-size\" id=\"Copyright\"></span>";
-	// Only shown on pages that support the light/dark theme (see initThemeToggle)
-	menu +=     "<button type=\"button\" class=\"btn btn-sm btn-outline-light ml-2 ms-2 d-none\" id=\"themeToggle\" title=\"Switch light/dark theme\" aria-label=\"Switch light/dark theme\"><span class=\"fas fa-moon\"></span></button>";
-	menu +=   "</div>";
-	menu += "</nav>";
+	var menu = '<aside class="sidebar">';
+	menu += '<a class="brand" href="https://github.com/Barracuda09/SATPI">' + SATPI_LOGO + 'SatPI</a>';
+	menu += '<nav class="nav" aria-label="Main">';
+	var more = false;
+	SATPI_MENU.forEach(function (item) {
+		if (item === 'more') {
+			more = true;
+			menu += '<div class="nav-label more">Help</div>';
+			return;
+		}
+		var external = item[4].indexOf('https://') === 0;
+		menu += '<a id="' + item[0] + '" href="' + item[4] + '"' + (more ? ' class="more"' : '') +
+			(external ? ' target="_blank" rel="noopener"' : '') + '><span class="fas ' + item[1] + '"></span>' +
+			'<span class="long">' + item[2] + '</span><span class="short">' + item[3] + '</span></a>';
+	});
+	menu += '</nav>';
+	menu += '<div class="sidebar-foot">';
+	// Only shown on pages that load theme.js (see initThemeToggle)
+	menu += '<button type="button" class="btn sm" id="themeToggle" hidden></button>';
+	menu += '<span id="Copyright"></span>';
+	menu += '</div>';
+	menu += '</aside>';
 	return menu;
 }
 
 function initThemeToggle() {
-	var button = document.getElementById("themeToggle");
-	// Only available on pages that load theme.js (Bootstrap 5)
+	var button = document.getElementById('themeToggle');
 	if (!button || !window.SatPITheme) {
 		return;
 	}
-	var icon = button.firstChild;
-	var update = function() {
-		icon.className = (window.SatPITheme.get() === "dark") ? "fas fa-sun" : "fas fa-moon";
+	var update = function () {
+		var dark = window.SatPITheme.get() === 'dark';
+		button.innerHTML = '<span class="fas ' + (dark ? 'fa-sun' : 'fa-moon') + '"></span> ' + (dark ? 'Light theme' : 'Dark theme');
 	};
-	button.classList.remove("d-none");
-	button.addEventListener("click", function() {
-		window.SatPITheme.set(window.SatPITheme.get() === "dark" ? "light" : "dark");
+	button.hidden = false;
+	button.addEventListener('click', function () {
+		window.SatPITheme.set(window.SatPITheme.get() === 'dark' ? 'light' : 'dark');
 		update();
 	});
 	update();
 }
 
 function setMenuItemActive(param) {
-	var obj = document.getElementById(param);
-	document.getElementById("Copyright").appendChild(document.createTextNode("Copyright \xA9 2014 -" + (new Date().getFullYear()) + " Marc Postema"))
-	obj.classList.add("active");
-	var link = obj.querySelector(".nav-link");
+	document.getElementById('Copyright').textContent =
+		'Copyright \xA9 2014 - ' + (new Date().getFullYear()) + ' Marc Postema';
+	var link = document.getElementById(param);
 	if (link) {
-		link.classList.add("active");
-		link.setAttribute("aria-current", "page");
+		link.setAttribute('aria-current', 'page');
 	}
 	initThemeToggle();
 }

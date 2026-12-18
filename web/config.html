@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,130 +8,76 @@
 
 <!-- Sets the light/dark theme, so it has to be loaded before the page is drawn -->
 <script src="assets/js/theme.js"></script>
-<link rel="stylesheet" href="assets/css/bootstrap5.min.css">
 <link rel="stylesheet" href="assets/css/fontawesome.min.css">
-<link rel="stylesheet" href="assets/css/satpi5.css">
+<link rel="stylesheet" href="assets/css/satpi.css">
 <link rel="icon" type="image/png" href="assets/images/icons/sm.png">
+<link rel="icon" type="image/svg+xml" href="assets/images/icons/satpi.svg">
 
-<script src="assets/js/bootstrap5.bundle.min.js" defer></script>
 <script src="assets/js/menu.js"></script>
 <script src="assets/js/satpi.js"></script>
-<!-- Shared with the other pages: creates the input fields and posts the changes -->
-<script src="assets/js/postxmldoc.js"></script>
-<script src="assets/js/addtableentry.js"></script>
+<!-- Shared with the other pages: creates the input fields and saves the changes -->
+<script src="assets/js/settings.js"></script>
 </head>
 <body>
 <div id="menu"></div>
 
-<main class="container-lg">
-	<div id="connectionLost" class="alert alert-warning d-none" role="alert">
+<main class="page">
+	<div id="connectionLost" class="banner" role="alert" hidden>
 		<span class="fas fa-exclamation-triangle"></span>
-		<span class="connection-message">No connection to the SatPI server.</span>
-		<button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="loadConfig()">Retry</button>
+		<span class="connection-message">No connection to the SatPI server, retrying...</span>
 	</div>
 
-	<div class="card">
-		<div class="card-header fw-semibold">Configuration</div>
-		<div class="card-body p-2">
-			<ul class="nav nav-tabs mb-2" role="tablist">
-				<li class="nav-item" role="presentation">
-					<button type="button" class="nav-link active" id="general-tab" role="tab"
-						data-bs-toggle="tab" data-bs-target="#general"
-						aria-controls="general" aria-selected="true">General</button>
-				</li>
-				<li class="nav-item" role="presentation">
-					<button type="button" class="nav-link" id="oscam-tab" role="tab"
-						data-bs-toggle="tab" data-bs-target="#oscam"
-						aria-controls="oscam" aria-selected="false">OSCam</button>
-				</li>
-			</ul>
-			<div class="tab-content">
-				<div id="general" class="tab-pane fade show active" role="tabpanel" aria-labelledby="general-tab"></div>
-				<div id="oscam" class="tab-pane fade" role="tabpanel" aria-labelledby="oscam-tab"></div>
-			</div>
-		</div>
-	</div>
+	<h1>Configuration</h1>
+
+	<div id="content" class="stack"><div class="muted">Loading...</div></div>
 </main>
 
 <script>
 	'use strict';
 
-	// These globals are used by the shared input handlers (addtableentry.js)
-	var filename = 'SatPI.xml';
-	var xmlLoaded = null;
-	var autoload = 1;
-
-	// The tab (id of the tab pane) that is shown
-	var currentTab = 'general';
-
-	function buildcontent(xmlDoc, tab) {
-		let page = '';
-		page += '<div class="table-responsive">';
-		page += '<table class="table table-sm table-striped align-middle table-config mb-0">';
-		page += '<tbody>';
-		if (tab === 'general') {
-			page += addTableLineText('IP Address', xmlDoc, 'ipaddress');
-			page += addTableLineEntry('HTTP Port', xmlDoc, 'httpport');
-			page += addTableLineEntry('RTSP Port', xmlDoc, 'rtspport');
-			page += addTableLineEntry('SSDP Interval (sec)', xmlDoc, 'annouceTime');
-			page += addTableLineEntry('Satip Channel list (m3u)', xmlDoc, 'xsatipm3u');
-			page += addTableLineEntry('Satip Description XML', xmlDoc, 'xmldesc');
-			page += addTableLineText('Path to the Web-GUI (set with --http-path)', xmlDoc, 'webPath');
-			page += addTableLineText('Path to store Application Data (set with --app-data-path)', xmlDoc, 'appDataPath');
-			page += addTableLineEntry('Log messages to syslog', xmlDoc, 'syslog');
-			page += addTableLineEntry('Log Debug messages', xmlDoc, 'logDebug');
-		} else if (tab === 'oscam') {
-			page += addTableLineEntry('OSCam server Enabled', xmlDoc, 'OSCamEnabled');
-			page += addTableLineEntry('OSCam server name', xmlDoc, 'OSCamServerName');
-			page += addTableLineEntry('OSCam server IP', xmlDoc, 'OSCamIP');
-			page += addTableLineEntry('OSCam server PORT', xmlDoc, 'OSCamPORT');
-			page += addTableLineEntry('OSCam Aadapter offset', xmlDoc, 'AdapterOffset');
-			page += addTableLineEntry('Rewrite PMT', xmlDoc, 'RewritePMT');
+	// One card with rows. Nothing is returned when there are no rows (OSCam is only there
+	// when SatPI is built with libdvbcsa).
+	function section(title, rows) {
+		if (rows === '') {
+			return '';
 		}
-		page += '</tbody>';
-		page += '</table>';
-		page += '</div>';
-		return page;
+		return '<section class="card"><div class="card-head">' + title + '</div><div class="fields">' + rows + '</div></section>';
 	}
 
-	// Load the configuration and show it in the current tab. This is done once at
-	// start and every time another tab is shown (there is no automatic refresh, so
-	// your changes are not replaced while you are typing).
-	async function loadConfig() {
-		let xml = null;
-		try {
-			xml = await SatPI.fetchXML(filename);
-		} catch (e) {
-			console.error(e);
-			SatPI.showConnection(false, e);
-			return;
-		}
-		SatPI.showConnection(true);
-		// While an input field has the focus (autoload is 0) do not replace the fields
-		if (autoload !== 1) {
-			return;
-		}
-		xmlLoaded = xml;
-		const pane = document.getElementById(currentTab);
-		pane.innerHTML = buildcontent(xml, currentTab);
-		// The input fields are generated by addtableentry.js, give them the Bootstrap 5 look
-		SatPI.styleInputs(pane);
+	function buildcontent(xmlDoc) {
+		const entry = (label, tag) => SatPISettings.row(label, xmlDoc, tag);
+		const text = (label, tag) => SatPISettings.row(label, xmlDoc, tag, true);
+		return section('General',
+			text('IP Address', 'ipaddress') +
+			entry('HTTP Port', 'httpport') +
+			entry('RTSP Port', 'rtspport') +
+			entry('SSDP Interval (sec)', 'annouceTime') +
+			entry('Satip Channel list (m3u)', 'xsatipm3u') +
+			entry('Satip Description XML', 'xmldesc') +
+			text('Path to the Web-GUI (set with --http-path)', 'webPath') +
+			text('Path to store Application Data (set with --app-data-path)', 'appDataPath') +
+			entry('Log messages to syslog', 'syslog') +
+			entry('Log Debug messages', 'logDebug')) +
+			section('OSCam',
+			entry('OSCam server Enabled', 'OSCamEnabled') +
+			entry('OSCam server name', 'OSCamServerName') +
+			entry('OSCam server IP', 'OSCamIP') +
+			entry('OSCam server PORT', 'OSCamPORT') +
+			entry('OSCam Adapter offset', 'AdapterOffset') +
+			entry('Rewrite PMT', 'RewritePMT'));
 	}
 
-	// A tab is shown, load its content
-	document.addEventListener('shown.bs.tab', function (event) {
-		const target = event.target.getAttribute('data-bs-target');
-		if (target && target.charAt(0) === '#') {
-			currentTab = target.substring(1);
-			loadConfig();
-		}
-	});
+	// Called with every loaded SatPI.xml
+	function onData(xml) {
+		SatPISettings.render(document.getElementById('content'), buildcontent(xml), xml);
+	}
 
 	// make menu
 	document.getElementById('menu').innerHTML = buildmenu();
 	setMenuItemActive('config');
 
-	loadConfig();
+	// Refresh the configuration each 2 seconds (fields that are changed keep their value)
+	SatPI.poll('SatPI.xml', onData, null, 2000);
 </script>
 
 </body>

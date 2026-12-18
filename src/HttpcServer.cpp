@@ -75,6 +75,8 @@ const std::string HttpcServer::CONTENT_TYPE_XML         = "text/xml; charset=UTF
 const std::string HttpcServer::CONTENT_TYPE_HTML        = "text/html; charset=UTF-8";
 const std::string HttpcServer::CONTENT_TYPE_CSS         = "text/css; charset=UTF-8";
 const std::string HttpcServer::CONTENT_TYPE_PNG         = "image/png";
+const std::string HttpcServer::CONTENT_TYPE_JPG         = "image/jpeg";
+const std::string HttpcServer::CONTENT_TYPE_SVG         = "image/svg+xml";
 const std::string HttpcServer::CONTENT_TYPE_ICO         = "image/x-icon";
 const std::string HttpcServer::CONTENT_TYPE_VIDEO       = "video/MP2T";
 const std::string HttpcServer::CONTENT_TYPE_TEXT        = "text/parameters";

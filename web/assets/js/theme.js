@@ -1,4 +1,4 @@
-// Light/Dark theme support for the pages that use Bootstrap 5.
+// Light/Dark theme support.
 // Load this script in the <head>, so the right theme is set before the page is drawn.
 (function () {
 	'use strict';
@@ -22,7 +22,7 @@
 	}
 
 	function set(theme) {
-		document.documentElement.setAttribute('data-bs-theme', theme);
+		document.documentElement.setAttribute('data-theme', theme);
 		try {
 			localStorage.setItem(KEY, theme);
 		} catch (e) {
@@ -31,10 +31,10 @@
 	}
 
 	function get() {
-		return document.documentElement.getAttribute('data-bs-theme') || 'light';
+		return document.documentElement.getAttribute('data-theme') || 'light';
 	}
 
-	document.documentElement.setAttribute('data-bs-theme', preferred());
+	document.documentElement.setAttribute('data-theme', preferred());
 
 	window.SatPITheme = { get: get, set: set };
 })();

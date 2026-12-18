@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,119 +8,95 @@
 
 <!-- Sets the light/dark theme, so it has to be loaded before the page is drawn -->
 <script src="assets/js/theme.js"></script>
-<link rel="stylesheet" href="assets/css/bootstrap5.min.css">
 <link rel="stylesheet" href="assets/css/fontawesome.min.css">
-<link rel="stylesheet" href="assets/css/satpi5.css">
+<link rel="stylesheet" href="assets/css/satpi.css">
 <link rel="icon" type="image/png" href="assets/images/icons/sm.png">
+<link rel="icon" type="image/svg+xml" href="assets/images/icons/satpi.svg">
 
-<script src="assets/js/bootstrap5.bundle.min.js" defer></script>
 <script src="assets/js/menu.js"></script>
 <script src="assets/js/satpi.js"></script>
-<!-- Shared with the other pages: creates the input fields and posts the changes -->
-<script src="assets/js/postxmldoc.js"></script>
-<script src="assets/js/addtableentry.js"></script>
+<!-- Shared with the other pages: creates the input fields and saves the changes -->
+<script src="assets/js/settings.js"></script>
 </head>
 <body>
 <div id="menu"></div>
 
-<main class="container-fluid">
-	<div id="connectionLost" class="alert alert-warning d-none" role="alert">
+<main class="page wide">
+	<div id="connectionLost" class="banner" role="alert" hidden>
 		<span class="fas fa-exclamation-triangle"></span>
 		<span class="connection-message">No connection to the SatPI server, retrying...</span>
 	</div>
 
-	<div class="card">
-		<div class="card-header fw-semibold">Frontend Overview</div>
-		<div class="table-responsive">
-			<table class="table table-sm table-hover align-middle small mb-0">
-				<thead>
-					<tr>
-						<th scope="col">#</th>
-						<th scope="col">Enable</th>
-						<th scope="col">Name</th>
-						<th scope="col">Type</th>
-						<th scope="col">Owner</th>
-						<th scope="col">Packets</th>
-						<th scope="col">CC Error</th>
-						<th scope="col">Frequency (kHz)</th>
-						<th scope="col">Delivery System</th>
-						<th scope="col">Path</th>
-						<th scope="col">Network Name</th>
-						<th scope="col">Channel Name</th>
-					</tr>
-				</thead>
-				<tbody id="body">
-					<tr><td colspan="12" class="text-center text-body-secondary">Loading...</td></tr>
-				</tbody>
-			</table>
-		</div>
+	<h1>Frontend Overview</h1>
+
+	<div class="card table-wrap">
+		<table class="data compact">
+			<thead>
+				<tr>
+					<th scope="col">#</th>
+					<th scope="col">State</th>
+					<th scope="col">Enable</th>
+					<th scope="col">Name</th>
+					<th scope="col">Type</th>
+					<th scope="col">Owner</th>
+					<th scope="col">Packets</th>
+					<th scope="col">CC Error</th>
+					<th scope="col">Frequency (kHz)</th>
+					<th scope="col">Delivery System</th>
+					<th scope="col">Path</th>
+					<th scope="col">Network Name</th>
+					<th scope="col">Channel Name</th>
+				</tr>
+			</thead>
+			<tbody id="body">
+				<tr><td colspan="13" class="muted">Loading...</td></tr>
+			</tbody>
+		</table>
 	</div>
 </main>
 
 <script>
 	'use strict';
 
-	// These globals are used by the shared input handlers (addtableentry.js)
-	var filename = 'SatPI.xml';
-	var xmlLoaded = null;
-	var autoload = 1;
-
 	function buildcontent(xmlDoc) {
 		let page = '';
-		const streams = xmlDoc.getElementsByTagName('streamindex');
-		for (let index = 1; index <= streams.length; ++index) {
-			const streamID = 'stream' + index + ' ';
-			const attached = xmlDoc.querySelector(streamID + 'attached').textContent;
-			const status = Number(xmlDoc.querySelector(streamID + 'status').textContent);
-			if (attached === 'yes') {
-				page += (status === 31) ? '<tr class="table-success">' : '<tr class="table-info">';
-			} else {
-				page += '<tr>';
-			}
+		SatPI.streams(xmlDoc).forEach(function (stream) {
+			const id = stream.id + ' ';
+			const cell = (tag) => '<td data-path="' + id + tag + '"></td>';
+			page += '<tr data-stream="' + stream.id + '">';
 			// Add shortcut to Frontend Info Pages
-			page += '<td align="left"> <a href="frontend.html#' + streamID + '">' +
-				xmlDoc.querySelector(streamID + 'streamindex').textContent + '</a></td>';
-			page += addTableEntry(xmlDoc, streamID + 'enable');
-			page += addTableEntry(xmlDoc, streamID + 'frontendname');
-			page += addTableEntry(xmlDoc, streamID + 'type');
-			page += addTableEntry(xmlDoc, streamID + 'owner');
-			page += addTableEntry(xmlDoc, streamID + 'spc');
-			page += addTableEntry(xmlDoc, streamID + 'totalCCErrors');
-			if (xmlDoc.querySelector(streamID + 'tunefreq')) {
-				page += addTableEntry(xmlDoc, streamID + 'tunefreq');
-			} else {
-				page += addTableEntry(xmlDoc, streamID + ' transformation ' + 'transformFreq');
-			}
-			page += addTableEntry(xmlDoc, streamID + 'delsys');
-			page += addTableEntry(xmlDoc, streamID + 'pathname');
-			page += addTableEntry(xmlDoc, streamID + 'networkname');
-			page += addTableEntry(xmlDoc, streamID + 'channelname');
+			page += '<td><a href="frontend.html#' + stream.id + '">' + SatPI.escapeHtml(stream.index) + '</a></td>';
+			page += '<td><span class="pill"></span></td>';
+			page += cell('enable');
+			page += cell('frontendname');
+			page += cell('type');
+			page += cell('owner');
+			page += cell('spc');
+			page += cell('totalCCErrors');
+			page += xmlDoc.querySelector(id + 'tunefreq') ? cell('tunefreq') : cell('transformation transformFreq');
+			page += cell('delsys');
+			page += cell('pathname');
+			page += cell('networkname');
+			page += cell('channelname');
 			page += '</tr>';
-		}
+		});
 		return page;
 	}
 
 	// Called with every loaded SatPI.xml
 	function onData(xml) {
-		// While an input field has the focus (autoload is 0) do not replace the fields
-		if (autoload !== 1) {
-			return;
-		}
-		xmlLoaded = xml;
 		const body = document.getElementById('body');
 		const content = buildcontent(xml);
-		if (content === '') {
-			body.innerHTML = '<tr><td colspan="12" class="text-center text-body-secondary">No frontends found</td></tr>';
-		} else {
-			body.innerHTML = content;
-			// The input fields are generated by addtableentry.js, give them the Bootstrap 5 look
-			SatPI.styleInputs(body);
-		}
-	}
-
-	// Show a warning when the server can not be reached (stopped, restarting)
-	function onStatus(ok) {
-		document.getElementById('connectionLost').classList.toggle('d-none', ok);
+		SatPISettings.render(body, content !== '' ? content :
+			'<tr><td colspan="13" class="muted">No frontends found</td></tr>', xml);
+		SatPI.streams(xml).forEach(function (stream) {
+			const pill = body.querySelector('[data-stream="' + stream.id + '"] .pill');
+			if (pill) {
+				const label = SatPI.STATE_LABEL[SatPI.streamState(stream.node)];
+				pill.className = 'pill ' + label[0];
+				SatPI.setText(pill, label[1]);
+			}
+		});
 	}
 
 	// make menu
@@ -128,7 +104,7 @@
 	setMenuItemActive('frontendoverview');
 
 	// Refresh the overview each 2 seconds
-	SatPI.poll(filename, onData, onStatus, 2000);
+	SatPI.poll('SatPI.xml', onData, null, 2000);
 </script>
 
 </body>

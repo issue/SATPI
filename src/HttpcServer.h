@@ -57,8 +57,10 @@ class HttpcServer :
 		static const std::string CONTENT_TYPE_HTML;
 		static const std::string CONTENT_TYPE_ICO;
 		static const std::string CONTENT_TYPE_JS;
+		static const std::string CONTENT_TYPE_JPG;
 		static const std::string CONTENT_TYPE_JSON;
 		static const std::string CONTENT_TYPE_PNG;
+		static const std::string CONTENT_TYPE_SVG;
 		static const std::string CONTENT_TYPE_XML;
 		static const std::string CONTENT_TYPE_TEXT;
 		static const std::string CONTENT_TYPE_VIDEO;

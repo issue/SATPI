@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,12 +8,11 @@
 
 <!-- Sets the light/dark theme, so it has to be loaded before the page is drawn -->
 <script src="assets/js/theme.js"></script>
-<link rel="stylesheet" href="assets/css/bootstrap5.min.css">
 <link rel="stylesheet" href="assets/css/fontawesome.min.css">
-<link rel="stylesheet" href="assets/css/satpi5.css">
+<link rel="stylesheet" href="assets/css/satpi.css">
 <link rel="icon" type="image/png" href="assets/images/icons/sm.png">
+<link rel="icon" type="image/svg+xml" href="assets/images/icons/satpi.svg">
 
-<script src="assets/js/bootstrap5.bundle.min.js" defer></script>
 <script src="assets/js/menu.js"></script>
 <script src="assets/js/satpi.js"></script>
 <script src="assets/js/cookies.js"></script>
@@ -21,27 +20,27 @@
 <body>
 <div id="menu"></div>
 
-<main class="container-lg">
-	<div id="connectionLost" class="alert alert-warning d-none" role="alert">
+<main class="page">
+	<div id="connectionLost" class="banner" role="alert" hidden>
 		<span class="fas fa-exclamation-triangle"></span>
 		<span class="connection-message">No connection to the SatPI server, retrying...</span>
 	</div>
 
+	<h1>Log</h1>
+
 	<div class="card">
-		<div class="card-header d-flex flex-wrap align-items-center gap-3">
-			<span class="fw-semibold me-auto">Main Log</span>
-			<input type="search" id="logfilter" class="form-control form-control-sm w-auto"
-				placeholder="Filter" aria-label="Filter the log">
-			<div class="form-check form-switch mb-0">
-				<input type="checkbox" class="form-check-input" role="switch" id="pauselog">
-				<label class="form-check-label" for="pauselog">Pause</label>
-			</div>
-			<div class="form-check form-switch mb-0">
-				<input type="checkbox" class="form-check-input" role="switch" id="reverselog">
-				<label class="form-check-label" for="reverselog">Reverse log</label>
-			</div>
+		<div class="card-head toolbar">
+			<input type="search" id="logfilter" placeholder="Filter" aria-label="Filter the log">
+			<span id="levels">
+				<button type="button" class="chip" data-level="error" aria-pressed="true">Error</button>
+				<button type="button" class="chip" data-level="warn" aria-pressed="true">Warning</button>
+				<button type="button" class="chip" data-level="info" aria-pressed="true">Info</button>
+				<button type="button" class="chip" data-level="debug" aria-pressed="true">Debug</button>
+			</span>
+			<label><input type="checkbox" class="switch" id="pauselog"> Pause</label>
+			<label><input type="checkbox" class="switch" id="reverselog"> Reverse log</label>
 		</div>
-		<div id="logbox" class="log-box font-monospace" tabindex="0"></div>
+		<div id="logbox" class="log-box" tabindex="0"></div>
 	</div>
 </main>
 
@@ -57,22 +56,37 @@
 	let lastHtml = null;     // what is currently shown
 	let forceFollow = true;  // scroll to the newest message, also when we are not at the edge
 
+	// The level of a message: 'prio' is the syslog priority, the higher bits are the subsystem
+	function levelOf(prio) {
+		const level = Number(prio) & 7;
+		if (level <= 3) {
+			return 'error';
+		}
+		return level === 4 ? 'warn' : (level === 7 ? 'debug' : 'info');
+	}
+
+	// The levels that are shown
+	function shownLevels() {
+		const levels = new Set();
+		document.querySelectorAll('#levels .chip').forEach(function (chip) {
+			if (chip.getAttribute('aria-pressed') === 'true') {
+				levels.add(chip.dataset.level);
+			}
+		});
+		return levels;
+	}
+
 	// The (colored) HTML for one log line, or nothing when the filter does not match
-	function lineHtml(entry, filter) {
-		const text = '  ' + entry.timestamp + '  ' + entry.prio + '  ' + entry.msg;
+	function lineHtml(entry, filter, levels) {
+		const level = levelOf(entry.prio);
+		if (!levels.has(level)) {
+			return '';
+		}
+		const text = '  ' + entry.timestamp + '  ' + level.toUpperCase().padEnd(5) + '  ' + entry.msg;
 		if (filter !== '' && text.toLowerCase().indexOf(filter) === -1) {
 			return '';
 		}
-		const prio = String(entry.prio).toLowerCase();
-		let level = '';
-		if (prio.indexOf('err') !== -1 || prio.indexOf('crit') !== -1 || prio.indexOf('fatal') !== -1) {
-			level = ' text-danger-emphasis';
-		} else if (prio.indexOf('warn') !== -1) {
-			level = ' text-warning-emphasis';
-		} else if (prio.indexOf('debug') !== -1) {
-			level = ' text-body-secondary';
-		}
-		return '<div class="log-line' + level + '">' + SatPI.escapeHtml(text) + '</div>';
+		return '<div class="log-line ' + level + '">' + SatPI.escapeHtml(text) + '</div>';
 	}
 
 	function render() {
@@ -81,15 +95,16 @@
 		}
 		const reverse = reverseSwitch.checked;
 		const filter = filterInput.value.trim().toLowerCase();
+		const levels = shownLevels();
 		const entries = lastLog.log || [];
 		let html = '';
 		if (reverse) {
 			for (let i = entries.length - 1; i >= 0; --i) {
-				html += lineHtml(entries[i], filter);
+				html += lineHtml(entries[i], filter, levels);
 			}
 		} else {
 			for (let i = 0; i < entries.length; ++i) {
-				html += lineHtml(entries[i], filter);
+				html += lineHtml(entries[i], filter, levels);
 			}
 		}
 		// Do not touch the page when nothing is changed (keeps a text selection)
@@ -102,7 +117,7 @@
 		const follow = forceFollow || atEdge;
 		const previousTop = logBox.scrollTop;
 		lastHtml = html;
-		logBox.innerHTML = html !== '' ? html : '<div class="text-body-secondary">No log messages</div>';
+		logBox.innerHTML = html !== '' ? html : '<div class="log-line debug">No log messages</div>';
 		if (follow) {
 			logBox.scrollTop = reverse ? 0 : logBox.scrollHeight;
 		} else {
@@ -117,11 +132,6 @@
 		if (!pauseSwitch.checked) {
 			render();
 		}
-	}
-
-	// Show a warning when the server can not be reached (stopped, restarting)
-	function onStatus(ok) {
-		document.getElementById('connectionLost').classList.toggle('d-none', ok);
 	}
 
 	// The 'Reverse log' preference is stored in a cookie (same cookie as before)
@@ -140,13 +150,21 @@
 		forceFollow = true;
 		render();
 	});
+	document.getElementById('levels').addEventListener('click', function (event) {
+		const chip = event.target.closest('.chip');
+		if (chip) {
+			chip.setAttribute('aria-pressed', chip.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+			forceFollow = true;
+			render();
+		}
+	});
 
 	// make menu
 	document.getElementById('menu').innerHTML = buildmenu();
 	setMenuItemActive('log');
 
 	// Refresh the log each 2 seconds
-	SatPI.pollJSON('log.json', onData, onStatus, 2000);
+	SatPI.pollJSON('log.json', onData, null, 2000);
 </script>
 
 </body>
