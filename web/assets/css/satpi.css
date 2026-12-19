@@ -73,6 +73,9 @@ a:hover {
 }
 
 h1 {
+	display: flex;
+	align-items: center;
+	gap: 10px;
 	font-size: 20px;
 	margin: 0 0 16px;
 }
@@ -291,6 +294,22 @@ hr {
 .pill.bad {
 	background: var(--bad-bg);
 	color: var(--bad);
+}
+
+.pill.live::before {
+	animation: pulse 1.6s infinite;
+}
+
+@keyframes pulse {
+	50% {
+		opacity: .25;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.pill.live::before {
+		animation: none;
+	}
 }
 
 .tag {

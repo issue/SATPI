@@ -25,6 +25,10 @@
 #include <base/ThreadBase.h>
 #include <HttpcServer.h>
 
+#include <chrono>
+#include <string>
+#include <vector>
+
 FW_DECL_NS0(Properties);
 FW_DECL_NS0(StreamManager);
 FW_DECL_NS1(base, XMLSupport);
@@ -69,12 +73,36 @@ class HttpServer :
 		///
 		std::size_t readFile(const char *filePath, std::string &data) const;
 
+	private:
+
+		struct EventClient {
+			SocketClient *client;
+			unsigned int generation;
+			unsigned long long logCount;
+			std::string pending;
+		};
+
+		/// Add a client for /events
+		void addEventClient(SocketClient &client);
+
+		///
+		void sendEvents();
+
+		///
+		void removeClosedEventClients();
+
+		/// Send what is waiting for this client, false when the client is closed
+		bool flushEventClient(EventClient &eventClient);
+
 		// =======================================================================
 		// Data members
 		// =======================================================================
 	private:
 
 		base::XMLSupport &_xml;
+		std::vector<EventClient> _eventClients;
+		std::string _eventXml;
+		std::chrono::steady_clock::time_point _eventXmlTime;
 
 		/// A client (a router, for example) can ask for the same file every minute
 		base::LogThrottle _requestedLog;

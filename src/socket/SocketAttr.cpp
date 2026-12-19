@@ -193,6 +193,25 @@
 		return true;
 	}
 
+	ssize_t SocketAttr::sendDataNoWait(const void *buf, std::size_t len) {
+		base::MutexLock lock(_mutex);
+		if (_fd == -1) {
+			return -1;
+		}
+		const ssize_t sent = ::send(_fd, buf, len, MSG_NOSIGNAL | MSG_DONTWAIT);
+		if (sent == -1 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
+			return 0;
+		}
+		return sent;
+	}
+
+	void SocketAttr::shutdown() {
+		base::MutexLock lock(_mutex);
+		if (_fd != -1) {
+			::shutdown(_fd, SHUT_RDWR);
+		}
+	}
+
 	bool SocketAttr::writeData(const iovec *iov, const int iovcnt) {
 		if (_fd == -1) {
 			return false;

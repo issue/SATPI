@@ -163,8 +163,20 @@
 	document.getElementById('menu').innerHTML = buildmenu();
 	setMenuItemActive('log');
 
-	// Refresh the log each 2 seconds
-	SatPI.pollJSON('log.json', onData, null, 2000);
+	// Live log, keep 550 lines like the server (LOG_SIZE)
+	let entries = [];
+	SatPI.live({
+		log: function (json) {
+			entries = json.log || [];
+			onData({ log: entries });
+		},
+		logadd: function (json) {
+			entries = entries.concat(json.log || []).slice(-550);
+			onData({ log: entries });
+		}
+	}, function () {
+		SatPI.pollJSON('log.json', onData, null, 2000);
+	});
 </script>
 
 </body>

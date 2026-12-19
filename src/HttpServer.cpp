@@ -74,6 +74,33 @@ bool hasRequestedWithHeader(const SocketClient &client) {
 	return headers.find("\r\nx-requested-with: satpi") != std::string::npos;
 }
 
+/// Max clients for /events
+constexpr std::size_t MAX_EVENT_CLIENTS = 8;
+
+/// A client with more unsent data than this is too slow and is closed
+constexpr std::size_t MAX_EVENT_PENDING = 1024 * 1024;
+
+constexpr std::chrono::milliseconds EVENT_XML_INTERVAL(1000);
+
+/// Make an event, every line of 'data' needs its own 'data:'
+std::string makeEvent(const std::string &name, const std::string &data) {
+	std::string event = "event: " + name + "\n";
+	std::string::size_type begin = 0;
+	while (begin < data.size()) {
+		std::string::size_type end = data.find('\n', begin);
+		if (end == std::string::npos) {
+			end = data.size();
+		}
+		std::string line = data.substr(begin, end - begin);
+		if (!line.empty() && line.back() == '\r') {
+			line.pop_back();
+		}
+		event += "data: " + line + "\n";
+		begin = end + 1;
+	}
+	return event + "\n";
+}
+
 }
 
 HttpServer::HttpServer(
@@ -101,6 +128,7 @@ void HttpServer::threadEntry() {
 	while (running()) {
 		// call poll with a timeout of 500 ms
 		poll(500);
+		sendEvents();
 	}
 	SI_LOG_INFO("Stopping HTTP server");
 }
@@ -119,6 +147,92 @@ std::size_t HttpServer::readFile(const char *filePath, std::string &data) const 
 	}
 	SI_LOG_ERROR("Unable to read from File: @#1", filePath);
 	return 0;
+}
+
+void HttpServer::addEventClient(SocketClient &client) {
+	std::string reply;
+	getHtmlBodyNoContent(reply, HTML_OK, "", CONTENT_TYPE_EVENTS, 0);
+	// reconnect time of the browser
+	reply += "retry: 2000\n\n";
+	unsigned long long logCount = 0;
+	reply += makeEvent("log", Log::makeJSON(logCount));
+	std::string xml;
+	_xml.addToXML(xml);
+	reply += makeEvent("xml", xml);
+	_eventClients.push_back({&client, client.getGeneration(), logCount, std::move(reply)});
+	if (flushEventClient(_eventClients.back())) {
+		SI_LOG_INFO("Client: @#1 gets the events (@#2 clients)", client.getIPAddressOfSocket(), _eventClients.size());
+	}
+}
+
+bool HttpServer::flushEventClient(EventClient &eventClient) {
+	if (eventClient.pending.empty()) {
+		return true;
+	}
+	const ssize_t sent = eventClient.client->sendDataNoWait(eventClient.pending.data(), eventClient.pending.size());
+	if (sent >= 0) {
+		eventClient.pending.erase(0, sent);
+		if (eventClient.pending.size() <= MAX_EVENT_PENDING) {
+			return true;
+		}
+	}
+	// the browser will reconnect
+	SI_LOG_ERROR("Client: @#1 Sending the events failed, closing the connection",
+		eventClient.client->getIPAddressOfSocket());
+	eventClient.client->shutdown();
+	eventClient.pending.clear();
+	return false;
+}
+
+void HttpServer::removeClosedEventClients() {
+	_eventClients.erase(std::remove_if(_eventClients.begin(), _eventClients.end(),
+		[](const EventClient &eventClient) {
+			return eventClient.client->getFD() == -1 ||
+				eventClient.client->getGeneration() != eventClient.generation;
+		}), _eventClients.end());
+}
+
+void HttpServer::sendEvents() {
+	removeClosedEventClients();
+	if (_eventClients.empty()) {
+		return;
+	}
+	// SatPI.xml, only when changed and not to a client that has not got the last one yet
+	const auto now = std::chrono::steady_clock::now();
+	if (now - _eventXmlTime >= EVENT_XML_INTERVAL) {
+		_eventXmlTime = now;
+		std::string xml;
+		_xml.addToXML(xml);
+		if (xml != _eventXml) {
+			const std::string xmlEvent = makeEvent("xml", xml);
+			for (EventClient &eventClient : _eventClients) {
+				if (eventClient.pending.empty()) {
+					eventClient.pending = xmlEvent;
+				}
+			}
+			_eventXml = std::move(xml);
+		}
+	}
+	// new log lines
+	const unsigned long long lineCount = Log::getLineCount();
+	std::string logEvent;
+	unsigned long long logEventFrom = 0;
+	unsigned long long logEventTo = 0;
+	for (EventClient &eventClient : _eventClients) {
+		if (eventClient.logCount == lineCount) {
+			continue;
+		}
+		if (logEvent.empty() || eventClient.logCount != logEventFrom) {
+			logEventFrom = eventClient.logCount;
+			logEventTo = logEventFrom;
+			logEvent = makeEvent("logadd", Log::makeJSON(logEventTo));
+		}
+		eventClient.pending += logEvent;
+		eventClient.logCount = logEventTo;
+	}
+	for (EventClient &eventClient : _eventClients) {
+		flushEventClient(eventClient);
+	}
 }
 
 bool HttpServer::methodPost(SocketClient &client) {
@@ -211,7 +325,20 @@ bool HttpServer::methodGet(SocketClient &client, bool headOnly) {
 				file.erase(found + 4, 1);
 			}
 
-			if (file == "SatPI.xml") {
+			if (file == "events") {
+				// Server-Sent Events, connection stays open
+				removeClosedEventClients();
+				if (headOnly) {
+					getHtmlBodyNoContent(htmlBody, HTML_OK, "", CONTENT_TYPE_EVENTS, 0);
+				} else if (_eventClients.size() < MAX_EVENT_CLIENTS) {
+					addEventClient(client);
+					return true;
+				} else {
+					SI_LOG_ERROR("Client: @#1 requested the events, but there are already @#2 clients",
+						client.getIPAddressOfSocket(), _eventClients.size());
+					getHtmlBodyWithContent(htmlBody, HTML_SERVICE_UNAVAILABLE, "", CONTENT_TYPE_HTML, 0, 0);
+				}
+			} else if (file == "SatPI.xml") {
 				_xml.addToXML(docType);
 				docTypeSize = docType.size();
 				getHtmlBodyWithContent(htmlBody, HTML_OK, file, CONTENT_TYPE_XML, docTypeSize, 0);

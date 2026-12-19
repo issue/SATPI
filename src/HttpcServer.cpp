@@ -74,6 +74,7 @@ const std::string HttpcServer::CONTENT_TYPE_JS          = "application/javascrip
 const std::string HttpcServer::CONTENT_TYPE_XML         = "text/xml; charset=UTF-8";
 const std::string HttpcServer::CONTENT_TYPE_HTML        = "text/html; charset=UTF-8";
 const std::string HttpcServer::CONTENT_TYPE_CSS         = "text/css; charset=UTF-8";
+const std::string HttpcServer::CONTENT_TYPE_EVENTS      = "text/event-stream; charset=UTF-8";
 const std::string HttpcServer::CONTENT_TYPE_PNG         = "image/png";
 const std::string HttpcServer::CONTENT_TYPE_JPG         = "image/jpeg";
 const std::string HttpcServer::CONTENT_TYPE_SVG         = "image/svg+xml";

@@ -76,8 +76,10 @@
 	document.getElementById('menu').innerHTML = buildmenu();
 	setMenuItemActive('config');
 
-	// Refresh the configuration each 2 seconds (fields that are changed keep their value)
-	SatPI.poll('SatPI.xml', onData, null, 2000);
+	// Live updates, fields that are changed keep their value
+	SatPI.live({ xml: onData }, function () {
+		SatPI.poll('SatPI.xml', onData, null, 2000);
+	});
 </script>
 
 </body>

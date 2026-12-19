@@ -131,6 +131,129 @@
 		};
 	}
 
+	// The pill next to the page title: Live, Offline or Polling
+	function liveState(kind, text) {
+		const title = document.querySelector('main h1');
+		if (!title) {
+			return;
+		}
+		let pill = document.getElementById('liveState');
+		if (!pill) {
+			pill = document.createElement('span');
+			pill.id = 'liveState';
+			title.appendChild(pill);
+		}
+		pill.className = 'pill ' + kind;
+		pill.textContent = text;
+	}
+
+	// Live updates with Server-Sent Events. Events: xml, log (whole log) and logadd (new lines).
+	// 'fallback' is called when the server has no /events, so the page can poll instead.
+	function live(handlers, fallback) {
+		function poll() {
+			liveState('', 'Polling');
+			fallback();
+		}
+		if (typeof EventSource === 'undefined') {
+			poll();
+			return;
+		}
+		let source = null;
+		let worked = false;
+		let stopped = false;
+		let lastEvent = 0;
+
+		function parse(name, text) {
+			if (name === 'xml') {
+				const doc = parser.parseFromString(text, 'application/xml');
+				if (doc.getElementsByTagName('parsererror').length > 0) {
+					throw invalidDataError('Invalid XML');
+				}
+				return doc;
+			}
+			try {
+				return JSON.parse(text);
+			} catch (e) {
+				throw invalidDataError('Invalid JSON');
+			}
+		}
+
+		function connect() {
+			if (source !== null || stopped || document.hidden) {
+				return;
+			}
+			source = new EventSource('events');
+			lastEvent = Date.now();
+			// xml comes every second (the uptime changes), used for the watchdog below
+			source.addEventListener('xml', function () {
+				lastEvent = Date.now();
+			});
+			source.addEventListener('open', function () {
+				worked = true;
+				showConnection(true);
+				liveState('ok live', 'Live');
+			});
+			source.addEventListener('error', function () {
+				if (source.readyState !== EventSource.CLOSED) {
+					// the browser reconnects by itself
+					showConnection(false);
+					liveState('bad', 'Offline');
+					return;
+				}
+				source = null;
+				if (!worked) {
+					stopped = true;
+					poll();
+					return;
+				}
+				showConnection(false);
+				liveState('bad', 'Offline');
+				setTimeout(connect, 2000);
+			});
+			Object.keys(handlers).forEach(function (name) {
+				source.addEventListener(name, function (event) {
+					let data = null;
+					try {
+						data = parse(name, event.data);
+					} catch (e) {
+						showConnection(false, e);
+						return;
+					}
+					showConnection(true);
+					liveState('ok live', 'Live');
+					try {
+						handlers[name](data);
+					} catch (e) {
+						console.error(e);
+					}
+				});
+			});
+		}
+
+		// A restart keeps the connection open for a few seconds without data
+		setInterval(function () {
+			if (source !== null && Date.now() - lastEvent > 5000) {
+				source.close();
+				source = null;
+				showConnection(false);
+				liveState('bad', 'Offline');
+				connect();
+			}
+		}, 1000);
+
+		document.addEventListener('visibilitychange', function () {
+			if (document.hidden) {
+				if (source !== null) {
+					source.close();
+					source = null;
+				}
+			} else {
+				connect();
+			}
+		});
+		connect();
+	}
+
 	// Send the (changed) SatPI.xml to the server. The header is needed, the server does not
 	// accept the change of a page of another site (that can not send this header).
 	async function postXML(url, xml) {
@@ -297,6 +420,7 @@
 		showConnection: showConnection,
 		poll: createPoll(fetchXML),
 		pollJSON: createPoll(fetchJSON),
+		live: live,
 		postXML: postXML,
 		setText: setText,
 		toast: toast,

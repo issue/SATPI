@@ -54,6 +54,7 @@ class HttpcServer :
 		static const std::string HTML_SERVICE_UNAVAILABLE;
 
 		static const std::string CONTENT_TYPE_CSS;
+		static const std::string CONTENT_TYPE_EVENTS;
 		static const std::string CONTENT_TYPE_HTML;
 		static const std::string CONTENT_TYPE_ICO;
 		static const std::string CONTENT_TYPE_JS;

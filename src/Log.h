@@ -66,6 +66,12 @@ class Log {
 
 		static std::string makeJSON();
 
+		/// Log lines after 'count' as JSON, 'count' gets the new line count
+		static std::string makeJSON(unsigned long long &count);
+
+		///
+		static unsigned long long getLineCount();
+
 	private:
 
 		static void log(int priority, const std::string &msg);
@@ -89,6 +95,7 @@ class Log {
 		using LogBuffer = std::deque<LogElem>;
 
 		static LogBuffer _appLogBuffer;
+		static unsigned long long _appLogCount;
 		static bool _syslogOn;
 		static bool _coutLog;
 		static bool _logDebug;

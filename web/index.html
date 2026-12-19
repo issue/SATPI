@@ -383,8 +383,10 @@
 	setMenuItemActive('index');
 	showExposureWarning();
 
-	// Refresh the info each 2 seconds
-	SatPI.poll('SatPI.xml', onData, null, 2000);
+	// Live updates
+	SatPI.live({ xml: onData }, function () {
+		SatPI.poll('SatPI.xml', onData, null, 2000);
+	});
 </script>
 
 </body>

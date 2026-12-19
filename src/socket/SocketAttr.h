@@ -83,6 +83,13 @@ class SocketAttr {
 		/// Use this function when the socket is in connected state
 		bool sendData(const void* buf, std::size_t len, int flags);
 
+		/// Send without blocking, returns the bytes sent (0 when the buffer is full)
+		/// or -1 on an error
+		ssize_t sendDataNoWait(const void* buf, std::size_t len);
+
+		///
+		void shutdown();
+
 		/// Use this function when the socket is on a
 		/// connection-mode (SOCK_STREAM)
 		bool sendDataTo(const void* buf, std::size_t len, int flags);

@@ -42,6 +42,7 @@ bool Log::_coutLog = true;
 bool Log::_logDebug = true;
 
 Log::LogBuffer Log::_appLogBuffer;
+unsigned long long Log::_appLogCount = 0;
 
 void Log::openAppLog(const char *deamonName, const bool daemonize) {
 	// initialize the logging interface
@@ -108,28 +109,41 @@ void Log::log(const int priority, const std::string &msg) {
 			_appLogBuffer.pop_front();
 		}
 		_appLogBuffer.emplace_back(priority, std::move(line), time);
+		++_appLogCount;
 	}
 }
 
 std::string Log::makeJSON() {
+	unsigned long long count = 0;
+	return makeJSON(count);
+}
+
+std::string Log::makeJSON(unsigned long long &count) {
 	base::JSONSerializer json;
 	json.startObject();
 
 	json.startArrayWithName("log");
 	{
 		base::MutexLock lock(globalLogMutex);
-		if (!_appLogBuffer.empty()) {
-			for (const LogElem& elem : _appLogBuffer) {
-				json.startObject();
-				json.addValueString("timestamp", elem.timestamp);
-				json.addValueString("msg", elem.msg);
-				json.addValueNumber("prio", StringConverter::stringFormat("@#1", elem.priority));
-				json.endObject();
-			}
+		const unsigned long long first = _appLogCount - _appLogBuffer.size();
+		const std::size_t start = (count > first) ? static_cast<std::size_t>(count - first) : 0;
+		for (std::size_t i = start; i < _appLogBuffer.size(); ++i) {
+			const LogElem& elem = _appLogBuffer[i];
+			json.startObject();
+			json.addValueString("timestamp", elem.timestamp);
+			json.addValueString("msg", elem.msg);
+			json.addValueNumber("prio", StringConverter::stringFormat("@#1", elem.priority));
+			json.endObject();
 		}
+		count = _appLogCount;
 	}
 	json.endArray();
 
 	json.endObject();
 	return json.getString();
+}
+
+unsigned long long Log::getLineCount() {
+	base::MutexLock lock(globalLogMutex);
+	return _appLogCount;
 }
