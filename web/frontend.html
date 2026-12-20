@@ -62,7 +62,7 @@
 			return '<div class="muted">This frontend is not available</div>';
 		}
 		const streamID = currentStream + ' ';
-		const entry = (label, tag) => SatPISettings.row(label, xmlDoc, streamID + tag);
+		const entry = (label, tag, format) => SatPISettings.row(label, xmlDoc, streamID + tag, false, format);
 		const has = (tag) => visibleStream.getElementsByTagName(tag).length > 0;
 		let page = '';
 
@@ -74,7 +74,7 @@
 			entry('Path', 'pathname') +
 			entry('Freq Range', 'freq') +
 			entry('Symbol Rate Range', 'symbol') +
-			entry('Linux DVB API version', 'dvbversion'));
+			entry('Linux DVB API version', 'dvbversion', 'version'));
 
 		page += section('Stream Info',
 			'<div class="field"><span>Stream URL</span><div><a id="streamURL" hidden>URL Link</a></div></div>' +

@@ -6,6 +6,14 @@
 
 	const IP_FORMAT = /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
 
+	const FORMATS = {
+		// 0x050C is version 5.12
+		version: function (value) {
+			const v = parseInt(value, 16);
+			return isNaN(v) ? value : (v >> 8) + '.' + (v & 0xFF);
+		}
+	};
+
 	let lastXml = null;
 	let savebar = null;
 	let saving = false;
@@ -38,15 +46,16 @@
 	}
 
 	// A row with a label and the value or input field of 'path', nothing when it is not in the XML.
-	// With 'readonly' a setting is only shown.
-	function row(label, xml, path, readonly) {
+	// With 'readonly' a setting is only shown, 'format' is the name of a function in FORMATS.
+	function row(label, xml, path, readonly, format) {
 		const node = find(xml, path);
 		if (!node) {
 			return '';
 		}
 		const input = !readonly && inputType(node) !== '';
 		const name = input ? '<label for="' + controlId(path) + '">' + label + '</label>' : '<span>' + label + '</span>';
-		return '<div class="field">' + name + '<div data-path="' + path + '"' + (readonly ? ' data-readonly' : '') + '></div></div>';
+		return '<div class="field">' + name + '<div data-path="' + path + '"' + (readonly ? ' data-readonly' : '') +
+			(format ? ' data-format="' + format + '"' : '') + '></div></div>';
 	}
 
 	function createControl(node, path) {
@@ -140,7 +149,8 @@
 			const type = inputType(node);
 			const value = type !== '' ? SatPI.xmlText(node, 'value') : node.textContent;
 			if (type === '' || cell.hasAttribute('data-readonly')) {
-				SatPI.setText(cell, value);
+				const format = FORMATS[cell.dataset.format];
+				SatPI.setText(cell, format ? format(value) : value);
 				return;
 			}
 			if (!cell.control) {
