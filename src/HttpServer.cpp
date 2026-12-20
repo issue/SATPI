@@ -82,6 +82,9 @@ constexpr std::size_t MAX_EVENT_PENDING = 1024 * 1024;
 
 constexpr std::chrono::milliseconds EVENT_XML_INTERVAL(1000);
 
+/// A 'ping' event lets the browser see that the connection still works
+constexpr std::chrono::milliseconds EVENT_PING_INTERVAL(2000);
+
 /// Make an event, every line of 'data' needs its own 'data:'
 std::string makeEvent(const std::string &name, const std::string &data) {
 	std::string event = "event: " + name + "\n";
@@ -149,17 +152,21 @@ std::size_t HttpServer::readFile(const char *filePath, std::string &data) const 
 	return 0;
 }
 
-void HttpServer::addEventClient(SocketClient &client) {
+void HttpServer::addEventClient(SocketClient &client, const bool xml, const bool log) {
 	std::string reply;
 	getHtmlBodyNoContent(reply, HTML_OK, "", CONTENT_TYPE_EVENTS, 0);
 	// reconnect time of the browser
 	reply += "retry: 2000\n\n";
 	unsigned long long logCount = 0;
-	reply += makeEvent("log", Log::makeJSON(logCount));
-	std::string xml;
-	_xml.addToXML(xml);
-	reply += makeEvent("xml", xml);
-	_eventClients.push_back({&client, client.getGeneration(), logCount, std::move(reply)});
+	if (log) {
+		reply += makeEvent("log", Log::makeJSON(logCount));
+	}
+	if (xml) {
+		std::string doc;
+		_xml.addToXML(doc);
+		reply += makeEvent("xml", doc);
+	}
+	_eventClients.push_back({&client, client.getGeneration(), logCount, std::move(reply), xml, log});
 	if (flushEventClient(_eventClients.back())) {
 		SI_LOG_INFO("Client: @#1 gets the events (@#2 clients)", client.getIPAddressOfSocket(), _eventClients.size());
 	}
@@ -198,15 +205,17 @@ void HttpServer::sendEvents() {
 		return;
 	}
 	// SatPI.xml, only when changed and not to a client that has not got the last one yet
+	const bool xmlWanted = std::any_of(_eventClients.begin(), _eventClients.end(),
+		[](const EventClient &eventClient) { return eventClient.xml; });
 	const auto now = std::chrono::steady_clock::now();
-	if (now - _eventXmlTime >= EVENT_XML_INTERVAL) {
+	if (xmlWanted && now - _eventXmlTime >= EVENT_XML_INTERVAL) {
 		_eventXmlTime = now;
 		std::string xml;
 		_xml.addToXML(xml);
 		if (xml != _eventXml) {
 			const std::string xmlEvent = makeEvent("xml", xml);
 			for (EventClient &eventClient : _eventClients) {
-				if (eventClient.pending.empty()) {
+				if (eventClient.xml && eventClient.pending.empty()) {
 					eventClient.pending = xmlEvent;
 				}
 			}
@@ -219,7 +228,7 @@ void HttpServer::sendEvents() {
 	unsigned long long logEventFrom = 0;
 	unsigned long long logEventTo = 0;
 	for (EventClient &eventClient : _eventClients) {
-		if (eventClient.logCount == lineCount) {
+		if (!eventClient.log || eventClient.logCount == lineCount) {
 			continue;
 		}
 		if (logEvent.empty() || eventClient.logCount != logEventFrom) {
@@ -230,7 +239,14 @@ void HttpServer::sendEvents() {
 		eventClient.pending += logEvent;
 		eventClient.logCount = logEventTo;
 	}
+	const bool ping = now - _eventPingTime >= EVENT_PING_INTERVAL;
+	if (ping) {
+		_eventPingTime = now;
+	}
 	for (EventClient &eventClient : _eventClients) {
+		if (ping && eventClient.pending.empty()) {
+			eventClient.pending = "event: ping\ndata: 1\n\n";
+		}
 		flushEventClient(eventClient);
 	}
 }
@@ -325,13 +341,17 @@ bool HttpServer::methodGet(SocketClient &client, bool headOnly) {
 				file.erase(found + 4, 1);
 			}
 
-			if (file == "events") {
-				// Server-Sent Events, connection stays open
+			if (file == "events" || file.compare(0, 7, "events/") == 0) {
+				// Server-Sent Events, connection stays open. 'events/xml,log' chooses the
+				// events, 'events' gets all of them
+				const std::string names = (file.size() > 7) ? "," + file.substr(7) + "," : ",xml,log,";
+				const bool xml = names.find(",xml,") != std::string::npos;
+				const bool log = names.find(",log,") != std::string::npos;
 				removeClosedEventClients();
 				if (headOnly) {
 					getHtmlBodyNoContent(htmlBody, HTML_OK, "", CONTENT_TYPE_EVENTS, 0);
 				} else if (_eventClients.size() < MAX_EVENT_CLIENTS) {
-					addEventClient(client);
+					addEventClient(client, xml, log);
 					return true;
 				} else {
 					SI_LOG_ERROR("Client: @#1 requested the events, but there are already @#2 clients",

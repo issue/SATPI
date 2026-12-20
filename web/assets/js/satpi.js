@@ -162,6 +162,12 @@
 		let worked = false;
 		let stopped = false;
 		let lastEvent = 0;
+		// only the events this page uses, like 'events/xml' or 'events/log'
+		const wanted = Object.keys(handlers).map(function (name) {
+			return name === 'logadd' ? 'log' : name;
+		}).filter(function (name, i, all) {
+			return all.indexOf(name) === i;
+		}).join(',');
 
 		function parse(name, text) {
 			if (name === 'xml') {
@@ -182,10 +188,10 @@
 			if (source !== null || stopped || document.hidden) {
 				return;
 			}
-			source = new EventSource('events');
+			source = new EventSource('events/' + wanted);
 			lastEvent = Date.now();
-			// xml comes every second (the uptime changes), used for the watchdog below
-			source.addEventListener('xml', function () {
+			// the server sends a ping every 2 seconds, used for the watchdog below
+			source.addEventListener('ping', function () {
 				lastEvent = Date.now();
 			});
 			source.addEventListener('open', function () {
@@ -212,6 +218,7 @@
 			});
 			Object.keys(handlers).forEach(function (name) {
 				source.addEventListener(name, function (event) {
+					lastEvent = Date.now();
 					let data = null;
 					try {
 						data = parse(name, event.data);

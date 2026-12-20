@@ -80,10 +80,12 @@ class HttpServer :
 			unsigned int generation;
 			unsigned long long logCount;
 			std::string pending;
+			bool xml;
+			bool log;
 		};
 
-		/// Add a client for /events
-		void addEventClient(SocketClient &client);
+		/// Add a client for /events, 'xml' and 'log' are the events it wants
+		void addEventClient(SocketClient &client, bool xml, bool log);
 
 		///
 		void sendEvents();
@@ -103,6 +105,7 @@ class HttpServer :
 		std::vector<EventClient> _eventClients;
 		std::string _eventXml;
 		std::chrono::steady_clock::time_point _eventXmlTime;
+		std::chrono::steady_clock::time_point _eventPingTime;
 
 		/// A client (a router, for example) can ask for the same file every minute
 		base::LogThrottle _requestedLog;
