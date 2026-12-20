@@ -63,6 +63,18 @@ ClientProperties::~ClientProperties() {
 void ClientProperties::doAddToXML(std::string& xml) const {
 	ADD_XML_NUMBER_INPUT(xml, "dvbcsa_bs_batch_size", _batchSize, 0, _batchSizeMax);
 	ADD_XML_ELEMENT(xml, "icamEnabled", _icamEnabled ? "Yes" : "No");
+
+	base::MutexLock lock(_ecmMutex);
+	ADD_XML_ELEMENT(xml, "ecmCaID", (_ecmCaID < 0) ? std::string() : HEX(_ecmCaID, 4));
+	ADD_XML_ELEMENT(xml, "ecmCardSystem", _ecmCardSystem);
+	ADD_XML_ELEMENT(xml, "ecmReader", _ecmReader);
+	ADD_XML_ELEMENT(xml, "ecmProtocol", _ecmProtocol);
+	ADD_XML_ELEMENT(xml, "ecmTime", _ecmTime);
+	ADD_XML_ELEMENT(xml, "ecmHops", _ecmHops);
+	// seconds since the last key, -1 when there is none
+	const long keyAge = _hasKey ? static_cast<long>(std::chrono::duration_cast<std::chrono::seconds>(
+		std::chrono::steady_clock::now() - _lastKey).count()) : -1;
+	ADD_XML_ELEMENT(xml, "keyAge", keyAge);
 }
 
 void ClientProperties::doFromXML(const std::string& UNUSED(xml)) {
@@ -76,6 +88,16 @@ void ClientProperties::stopOSCamFilters(FeID id) {
 	SI_LOG_INFO("Frontend: @#1, Clearing OSCam filters and Keys...", id);
 	// free keys
 	_keys.freeKeys();
+	{
+		base::MutexLock lock(_ecmMutex);
+		_ecmCaID = -1;
+		_ecmTime = 0;
+		_ecmHops = 0;
+		_ecmCardSystem.clear();
+		_ecmReader.clear();
+		_ecmProtocol.clear();
+		_hasKey = false;
+	}
 	_batchCount = 0;
 	_parity = 0;
 	_filter.clear();
@@ -110,14 +132,21 @@ void ClientProperties::decryptBatch() noexcept {
 void ClientProperties::setECMInfo(
 	int UNUSED(pid),
 	int UNUSED(serviceID),
-	int UNUSED(caID),
+	int caID,
 	int UNUSED(provID),
-	int UNUSED(emcTime),
-	const std::string& UNUSED(cardSystem),
-	const std::string& UNUSED(readerName),
+	int emcTime,
+	const std::string& cardSystem,
+	const std::string& readerName,
 	const std::string& UNUSED(sourceName),
-	const std::string& UNUSED(protocolName),
-	int UNUSED(hops)) {
+	const std::string& protocolName,
+	int hops) {
+	base::MutexLock lock(_ecmMutex);
+	_ecmCaID = caID;
+	_ecmTime = emcTime;
+	_ecmHops = hops;
+	_ecmCardSystem = cardSystem;
+	_ecmReader = readerName;
+	_ecmProtocol = protocolName;
 }
 
 }

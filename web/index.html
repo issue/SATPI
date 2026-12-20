@@ -43,6 +43,7 @@
 		<div class="card kpi"><div class="label"><span class="fas fa-users"></span>Clients</div><div class="value" id="clients">...</div></div>
 		<div class="card kpi"><div class="label"><span class="fas fa-tachometer-alt"></span>Streamed</div><div class="value" id="rate">...</div></div>
 		<div class="card kpi"><div class="label"><span class="fas fa-exclamation-triangle"></span>CC errors</div><div class="value" id="ccerrors">...</div></div>
+		<div class="card kpi" id="oscamKpi" hidden><div class="label"><span class="fas fa-key"></span>OSCam</div><div class="value" id="oscam">...</div><div class="small muted" id="oscamName"></div></div>
 	</div>
 
 	<div class="grid tuners" id="frontends"></div>
@@ -218,7 +219,8 @@
 			'<div class="card-head"><div class="title">Frontend ' + esc(stream.index) + '<span data-f="name"></span></div>' +
 			'<span class="pill" data-f="state"></span></div>' +
 			'<div class="card-body">' +
-			'<div><div class="channel" data-f="channel"></div><div class="small muted" data-f="tuning"></div></div>' +
+			'<div><div class="channel" data-f="channel"></div><div class="small muted" data-f="tuning"></div>' +
+			'<div class="small decrypt" data-f="decrypt" hidden><span class="fas fa-key"></span> <span data-f="decryptText"></span></div></div>' +
 			'<div class="meter"><span class="muted">Signal</span><div class="track"><div class="fill" data-f="signal"></div></div><span class="num" data-f="signalText"></span></div>' +
 			'<div class="meter"><span class="muted">Quality</span><div class="track"><div class="fill" data-f="snr"></div></div><span class="num" data-f="snrText"></span></div>' +
 			'<svg class="spark" viewBox="0 0 ' + (HISTORY - 1) + ' 36" preserveAspectRatio="none" aria-hidden="true"><polygon data-f="area"/><polyline data-f="line"/></svg>' +
@@ -266,6 +268,19 @@
 		const first = HISTORY - info.history.length;
 		field('area').setAttribute('points', first + ',36 ' + points + ' ' + (HISTORY - 1) + ',36');
 
+		// What OSCam decrypts with, and a warning when the keys stop
+		const system = xmlText(node, 'ecmCardSystem');
+		const keyAge = Number(xmlText(node, 'keyAge'));
+		const decrypt = field('decrypt');
+		decrypt.hidden = !active || system === '';
+		if (!decrypt.hidden) {
+			const parts = [system, xmlText(node, 'ecmReader'), xmlText(node, 'ecmTime') + ' ms'].filter(Boolean);
+			const stale = keyAge < 0 || keyAge > 30;
+			decrypt.classList.toggle('stale', stale);
+			SatPI.setText(field('decryptText'), stale ? 'No key for ' + (keyAge < 0 ? 'this channel' : keyAge + ' s') +
+				' · ' + parts.join(' · ') : parts.join(' · '));
+		}
+
 		const owners = active ? clients(node) : [];
 		const agent = xmlText(node, 'userAgent');
 		SatPI.setText(field('client'), owners.length === 0 ? 'No client' :
@@ -311,6 +326,21 @@
 		SatPI.setText(document.getElementById('clients'), owners.size);
 		document.getElementById('rate').innerHTML = rate.toFixed(1) + '<small> Mbit/s</small>';
 		SatPI.setText(document.getElementById('ccerrors'), ccErrors);
+
+		// Only in a build with OSCam (LIBDVBCSA)
+		const oscamName = text('OSCamServerName');
+		document.getElementById('oscamKpi').hidden = xml.getElementsByTagName('OSCamEnabled').length === 0;
+		const oscam = document.getElementById('oscam');
+		if (text('OSCamEnabled', 'value') !== 'true') {
+			SatPI.setText(oscam, 'Off');
+			oscam.className = 'value muted';
+			SatPI.setText(document.getElementById('oscamName'), '');
+		} else {
+			const connected = oscamName !== '' && oscamName !== 'Not connected';
+			SatPI.setText(oscam, connected ? 'Connected' : 'Not connected');
+			oscam.className = 'value ' + (connected ? 'ok' : 'bad');
+			SatPI.setText(document.getElementById('oscamName'), connected ? oscamName.split(' (')[0] : '');
+		}
 
 		setInfo('version', text('appdata', 'appversion'));
 		setInfo('uuid', text('appdata', 'uuid'));

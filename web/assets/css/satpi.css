@@ -463,7 +463,7 @@ dialog .card-foot {
 
 /* Home page */
 .kpis {
-	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
 	margin-bottom: 16px;
 }
 
@@ -535,6 +535,23 @@ dialog .card-foot {
 .tuner .channel {
 	font-size: 16px;
 	font-weight: 600;
+}
+
+.tuner .decrypt {
+	margin-top: 4px;
+	color: var(--ok);
+}
+
+.tuner .decrypt.stale {
+	color: var(--warn);
+}
+
+.kpi .value.ok {
+	color: var(--ok);
+}
+
+.kpi .value.bad {
+	color: var(--bad);
 }
 
 .tuner .card-foot {

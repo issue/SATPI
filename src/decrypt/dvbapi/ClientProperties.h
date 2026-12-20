@@ -28,6 +28,9 @@
 #include <decrypt/dvbapi/Filter.h>
 #include <decrypt/dvbapi/Keys.h>
 
+#include <chrono>
+#include <string>
+
 extern "C" {
 	#include <dvbcsa/dvbcsa.h>
 }
@@ -100,6 +103,9 @@ class ClientProperties :
 		/// Set the 'next' key for the requested parity
 		void setKey(const unsigned char* cw, const unsigned int parity, const int index) {
 			_keys.set(cw, parity, index, _icamEnabled);
+			base::MutexLock lock(_ecmMutex);
+			_lastKey = std::chrono::steady_clock::now();
+			_hasKey = true;
 		}
 
 		void setICAM(const unsigned char ecm, const unsigned int parity) {
@@ -168,6 +174,17 @@ class ClientProperties :
 		bool _icamEnabled;
 		Keys _keys;
 		Filter _filter;
+
+		// ECM info of OSCam and when the last key came, for the Web-GUI
+		base::Mutex _ecmMutex;
+		int _ecmCaID = -1;
+		int _ecmTime = 0;
+		int _ecmHops = 0;
+		std::string _ecmCardSystem;
+		std::string _ecmReader;
+		std::string _ecmProtocol;
+		std::chrono::steady_clock::time_point _lastKey;
+		bool _hasKey = false;
 
 };
 
