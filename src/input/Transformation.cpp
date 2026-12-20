@@ -40,14 +40,13 @@ Transformation::Transformation(
 			const input::InputSystem ownInputSystem) :
 		_enabled(false),
 		_transform(false),
+		_fileParsed(false),
 		_advertiseAs(AdvertiseAs::NONE),
 		_ownInputSystem(ownInputSystem),
 		_appDataPath(appDataPath),
 		_transformFileM3U("mapping.m3u"),
 		_transformFreq(0),
-		_generatePSIFreq(10111) {
-	_fileParsed = _m3u.parse(_appDataPath + "/" + _transformFileM3U);
-}
+		_generatePSIFreq(10111) {}
 
 // =============================================================================
 //  -- base::XMLSupport --------------------------------------------------------
@@ -79,8 +78,9 @@ void Transformation::doFromXML(const std::string &xml) {
 	}
 	if (findXMLElement(xml, "transformM3U.value", element)) {
 		_transformFileM3U = element;
-		_fileParsed = _m3u.parse(_appDataPath + "/" + _transformFileM3U);
 	}
+	// the file is optional, only read it when it is used
+	_fileParsed = _enabled && _m3u.parse(_appDataPath + "/" + _transformFileM3U);
 	if (findXMLElement(xml, "advertiseAsType.value", element)) {
 		// A value that is not a number is wrong, then it is not changed (see the switch below)
 		int value = -1;
