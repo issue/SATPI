@@ -1,0 +1,11 @@
+#!/usr/bin/make -f
+
+# the Makefile only takes CFLAGS and CFLAGS_OPT, so give both the C++ flags
+export CFLAGS = $(shell dpkg-buildflags --get CXXFLAGS) $(shell dpkg-buildflags --get CPPFLAGS)
+export CFLAGS_OPT = $(CFLAGS)
+
+# also needed for 'make install', or it builds again without it
+export LIBDVBCSA = yes
+
+%:
+	dh $@

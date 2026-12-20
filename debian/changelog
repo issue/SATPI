@@ -1,0 +1,5 @@
+satpi (2.1.4) unstable; urgency=medium
+
+  * Package with rules, changelog and copyright, built with libdvbcsa.
+
+ -- Baris Altuncay <baris@alka-autoteile.de>  Sun, 20 Dec 2026 15:10:20 +0100

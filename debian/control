@@ -2,12 +2,18 @@ Source: satpi
 Section: misc
 Priority: optional
 Maintainer: Marc Postema <mpostema09@gmail.com>
-Build-Depends: debhelper-compat (= 13)
-Standards-Version: 4.5.0
+Build-Depends: debhelper-compat (= 13), libdvbcsa-dev
+Standards-Version: 4.6.2
 Homepage: https://github.com/Barracuda09/SATPI
 Rules-Requires-Root: no
 
 Package: satpi
 Architecture: any
 Depends: ${shlibs:Depends}, ${misc:Depends}
-Description: An SAT>IP server for linux, suitable for running on an Raspberry Pi, VU+, BeagleBone or any other linux box.
+Description: SAT>IP server for Linux
+ SatPI streams DVB-S/S2, DVB-T/T2 and DVB-C from the tuners of the box to
+ SAT>IP clients over RTSP and HTTP. It runs on a Raspberry Pi, VU+,
+ BeagleBone or any other Linux box, and has a web interface to set it up.
+ .
+ This package is built with libdvbcsa, so it can decrypt over
+ the DVB-API.

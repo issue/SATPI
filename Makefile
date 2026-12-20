@@ -377,8 +377,8 @@ install: $(EXECUTABLE)
 	mkdir -p $(DESTDIR)$(PREFIX)/bin
 	cp $< $(DESTDIR)$(PREFIX)/bin/$(EXECUTABLE)
 # install systemd file
-	mkdir -p $(DESTDIR)/lib/systemd/system
-	cp data/satpi.service $(DESTDIR)/lib/systemd/system
+	mkdir -p $(DESTDIR)/usr/lib/systemd/system
+	cp data/satpi.service $(DESTDIR)/usr/lib/systemd/system
 # install web data
 	mkdir -p $(DESTDIR)/usr/share/satpi/web
 	cp -r web/*  $(DESTDIR)/usr/share/satpi/web
@@ -388,5 +388,5 @@ install: $(EXECUTABLE)
 .PHONY: uninstall
 uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/bin/$(EXECUTABLE)
-	rm -f $(DESTDIR)/lib/systemd/system/satpi.service
+	rm -f $(DESTDIR)/usr/lib/systemd/system/satpi.service
 	rm -f $(DESTDIR)/usr/share/satpi
