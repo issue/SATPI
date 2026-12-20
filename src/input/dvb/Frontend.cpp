@@ -728,6 +728,10 @@ void Frontend::setupFrontend() {
 				++_dvbs2;
 				SI_LOG_INFO("Frontend Type: Satellite (DVB-S2)");
 				break;
+			case SYS_DVBS2X:
+				// not counted, a DVB-S2X frontend also has DVB-S2
+				SI_LOG_INFO("Frontend Type: Satellite (DVB-S2X)");
+				break;
 			case SYS_DVBT:
 				++_dvbt;
 				SI_LOG_INFO("Frontend Type: Terrestrial (DVB-T)");
