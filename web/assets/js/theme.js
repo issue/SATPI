@@ -4,37 +4,50 @@
 	'use strict';
 
 	const KEY = 'satpi-theme';
+	const media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
-	function stored() {
+	// 'light', 'dark' or 'system' (nothing saved, the theme of the system is used)
+	function mode() {
 		try {
-			return localStorage.getItem(KEY);
+			const saved = localStorage.getItem(KEY);
+			if (saved === 'dark' || saved === 'light') {
+				return saved;
+			}
 		} catch (e) {
-			return null;
+			// Storage not available
 		}
+		return 'system';
 	}
 
-	function preferred() {
-		const saved = stored();
-		if (saved === 'dark' || saved === 'light') {
-			return saved;
-		}
-		return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-	}
-
-	function set(theme) {
+	function apply() {
+		const m = mode();
+		const theme = (m === 'system') ? ((media && media.matches) ? 'dark' : 'light') : m;
 		document.documentElement.setAttribute('data-theme', theme);
+	}
+
+	function setMode(m) {
 		try {
-			localStorage.setItem(KEY, theme);
+			if (m === 'system') {
+				localStorage.removeItem(KEY);
+			} else {
+				localStorage.setItem(KEY, m);
+			}
 		} catch (e) {
 			// Storage not available, theme is just not remembered
 		}
+		apply();
 	}
 
 	function get() {
 		return document.documentElement.getAttribute('data-theme') || 'light';
 	}
 
-	document.documentElement.setAttribute('data-theme', preferred());
+	apply();
 
-	window.SatPITheme = { get: get, set: set };
+	// Follow the system when it changes its theme
+	if (media && media.addEventListener) {
+		media.addEventListener('change', apply);
+	}
+
+	window.SatPITheme = { get: get, mode: mode, setMode: setMode };
 })();

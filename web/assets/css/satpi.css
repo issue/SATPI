@@ -188,8 +188,37 @@ code, .mono {
 	font-size: 12px;
 }
 
-.sidebar-foot .btn {
+.theme-switch {
+	display: inline-flex;
 	align-self: flex-start;
+	padding: 2px;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: var(--surface-2);
+}
+
+.theme-switch[hidden] {
+	display: none;
+}
+
+.theme-switch button {
+	padding: 4px 10px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--muted);
+	font: inherit;
+	cursor: pointer;
+}
+
+.theme-switch button:hover {
+	color: var(--text);
+}
+
+.theme-switch button[aria-pressed="true"] {
+	background: var(--surface);
+	color: var(--accent);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
 }
 
 /* Page */

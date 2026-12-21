@@ -50,28 +50,37 @@ function buildmenu() {
 	});
 	menu += '</nav>';
 	menu += '<div class="sidebar-foot">';
-	// Only shown on pages that load theme.js (see initThemeToggle)
-	menu += '<button type="button" class="btn sm" id="themeToggle" hidden></button>';
+	// Only shown on pages that load theme.js (see initThemeSwitch)
+	menu += '<div class="theme-switch" id="themeSwitch" role="group" aria-label="Theme" hidden>' +
+		'<button type="button" data-mode="system" title="System theme" aria-label="System theme"><span class="fas fa-desktop"></span></button>' +
+		'<button type="button" data-mode="light" title="Light theme" aria-label="Light theme"><span class="fas fa-sun"></span></button>' +
+		'<button type="button" data-mode="dark" title="Dark theme" aria-label="Dark theme"><span class="fas fa-moon"></span></button>' +
+		'</div>';
 	menu += '<span id="Copyright"></span>';
 	menu += '</div>';
 	menu += '</aside>';
 	return menu;
 }
 
-function initThemeToggle() {
-	var button = document.getElementById('themeToggle');
-	if (!button || !window.SatPITheme) {
+function initThemeSwitch() {
+	var group = document.getElementById('themeSwitch');
+	if (!group || !window.SatPITheme) {
 		return;
 	}
+	var buttons = group.querySelectorAll('button');
 	var update = function () {
-		var dark = window.SatPITheme.get() === 'dark';
-		button.innerHTML = '<span class="fas ' + (dark ? 'fa-sun' : 'fa-moon') + '"></span> ' + (dark ? 'Light theme' : 'Dark theme');
+		var mode = window.SatPITheme.mode();
+		buttons.forEach(function (button) {
+			button.setAttribute('aria-pressed', button.dataset.mode === mode ? 'true' : 'false');
+		});
 	};
-	button.hidden = false;
-	button.addEventListener('click', function () {
-		window.SatPITheme.set(window.SatPITheme.get() === 'dark' ? 'light' : 'dark');
-		update();
+	buttons.forEach(function (button) {
+		button.addEventListener('click', function () {
+			window.SatPITheme.setMode(button.dataset.mode);
+			update();
+		});
 	});
+	group.hidden = false;
 	update();
 }
 
@@ -82,5 +91,5 @@ function setMenuItemActive(param) {
 	if (link) {
 		link.setAttribute('aria-current', 'page');
 	}
-	initThemeToggle();
+	initThemeSwitch();
 }
