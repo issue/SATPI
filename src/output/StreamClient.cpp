@@ -45,6 +45,7 @@ StreamClient::StreamClient(FeID feID) :
 		_sessionTimeout(60),
 		_sessionID("-1"),
 		_userAgent("None"),
+		_deviceID(1),
 		_commandSeq(0),
 		_senderRtpPacketCnt(0),
 		_senderOctectPayloadCnt(0),
@@ -158,6 +159,9 @@ bool StreamClient::sessionTimeout() const {
 			// The client is gone when its socket is closed, or when it is an other connection now
 			return (_socketClient == nullptr) ? false :
 				(_socketClient->getFD() == -1 || _socketClient->getGeneration() != _socketGeneration);
+		case SessionTimeoutCheck::TEARDOWN:
+			// Without a client that ends it, only a stream that can not send any more stops
+			return _watchdog == 1;
 		default:
 			return false;
 	};

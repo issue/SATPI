@@ -116,6 +116,12 @@ class StreamClient : public base::XMLSupport {
 			return _sessionID;
 		}
 
+		/// Set the DEVICEID of the server, it gives the range of the multicast addresses
+		void setDeviceID(unsigned int deviceID) {
+			base::MutexLock lock(_mutex);
+			_deviceID = deviceID;
+		}
+
 	protected:
 
 
@@ -227,6 +233,7 @@ class StreamClient : public base::XMLSupport {
 		unsigned int _sessionTimeout;
 		std::string _sessionID;
 		std::string _userAgent;
+		unsigned int _deviceID;
 		int _commandSeq;
 		SocketAttr _rtp;
 		SocketAttr _rtcp;

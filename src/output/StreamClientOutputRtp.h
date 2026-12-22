@@ -87,6 +87,9 @@ class StreamClientOutputRtp : public output::StreamClient {
 				const PacketPtr& sdes, int sdeslen,
 				const PacketPtr& app, int applen);
 
+		/// Sending to this socket failed, the stream stops when it keeps failing
+		void sendFailed(const SocketAttr &socket);
+
 		// =========================================================================
 		// -- Data members ---------------------------------------------------------
 		// =========================================================================
@@ -94,10 +97,10 @@ class StreamClientOutputRtp : public output::StreamClient {
 
 		bool _multicast;
 
-		/// Is sending of RTP/UDP data failing with a temporary error (like a full send buffer)
+		/// Is sending of RTP/UDP data failing (a multicast stream with every error)
 		bool _sendFailing = false;
 
-		/// Since when is sending of RTP/UDP data failing with a temporary error
+		/// Since when is sending of RTP/UDP data failing
 		std::chrono::steady_clock::time_point _sendFailingSince;
 
 };

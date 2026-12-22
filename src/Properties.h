@@ -104,6 +104,12 @@ class Properties :
 		/// Get RtspPort
 		unsigned int getRtspPort() const;
 
+		/// Set the DEVICEID of the SSDP server
+		void setDeviceID(unsigned int deviceID);
+
+		/// Get the DEVICEID of the SSDP server, it gives the range of the multicast addresses
+		unsigned int getDeviceID() const;
+
 		/// Get IP Address
 		std::string getIpAddress() const;
 
@@ -147,6 +153,7 @@ class Properties :
 		std::string _appdataPathOpt;
 		unsigned int _httpPortOpt;
 		unsigned int _rtspPortOpt;
+		unsigned int _deviceID;
 		std::time_t _appStartTime;     // the application start time (EPOCH)
 		mutable bool _exitApplication;
 		mutable bool _restartApplication;

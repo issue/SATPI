@@ -85,7 +85,7 @@ class SocketAttr {
 
 		/// Use this function when the socket is on a
 		/// connection-mode (SOCK_STREAM)
-		bool sendDataTo(const void* buf, std::size_t len, int flags);
+		bool sendDataTo(const void* buf, std::size_t len, int flags, bool logError = true);
 
 		/// Get the port of this Socket
 		int getSocketPort() const;

@@ -29,6 +29,7 @@ namespace {
 
 /// The highest TTL that a client may ask for a multicast stream (SAT>IP uses 5)
 constexpr int MAX_MULTICAST_TTL = 15;
+constexpr int DEFAULT_MULTICAST_TTL = 5;
 
 /// Convert a port of the 'Transport' header, the default is used when it is not a usable port
 int toPort(const std::string &text, const int defaultPort) {
@@ -49,7 +50,7 @@ std::string StreamClientOutputRtp::getSetupMethodReply(const StreamID streamID) 
 			"Server: satpi/@#1\r\n" \
 			"CSeq: @#2\r\n" \
 			"Session: @#3;timeout=@#4\r\n" \
-			"Transport: RTP/AVP;multicast;destination=@#5;port=@#6-@#7;ttl=5\r\n" \
+			"Transport: RTP/AVP;multicast;destination=@#5;port=@#6-@#7;ttl=@#9\r\n" \
 			"com.ses.streamID: @#8\r\n" \
 			"\r\n";
 		return StringConverter::stringFormat(RTSP_SETUP_OK,
@@ -60,7 +61,8 @@ std::string StreamClientOutputRtp::getSetupMethodReply(const StreamID streamID) 
 			_ipAddressOfStream,
 			_rtp.getSocketPort(),
 			_rtcp.getSocketPort(),
-			streamID.getID());
+			streamID.getID(),
+			_rtp.getTimeToLive());
 	} else {
 			static const char* RTSP_SETUP_OK =
 				"RTSP/1.0 200 OK\r\n" \
@@ -127,6 +129,17 @@ bool StreamClientOutputRtp::doProcessStreamingRequest(const SocketClient& client
 					_feID, dest);
 			}
 		}
+		// What the client does not give, the server chooses (spec 3.5.2): an address of its own
+		// range 239.<DEVICEID>.x.x (spec 3.3.3.2), one for each frontend, and the RTP ports
+		if (!SocketAttr::isMulticastAddress(_ipAddressOfStream)) {
+			_ipAddressOfStream = StringConverter::stringFormat("239.@#1.0.@#2", _deviceID % 256, _feID.getID());
+		}
+		if (ports.empty() && client.getMethod() == "SETUP") {
+			ports = "5004-5005";
+		}
+		if (ttl <= 0) {
+			ttl = DEFAULT_MULTICAST_TTL;
+		}
 		_sessionTimeoutCheck = StreamClient::SessionTimeoutCheck::TEARDOWN;
 	} else {
 		ports = headers.getStringFieldParameter("Transport", "client_port");
@@ -176,32 +189,46 @@ bool StreamClientOutputRtp::doWriteData(mpegts::PacketBuffer& buffer) {
 	const size_t dataSize = buffer.getCurrentBufferSize();
 	const size_t lenRTP = dataSize + mpegts::PacketBuffer::RTP_HEADER_LEN;
 	const unsigned char* rtpBuffer = buffer.getReadBufferPtr();
-	if (_rtp.sendDataTo(rtpBuffer, lenRTP, MSG_DONTWAIT)) {
+	if (_rtp.sendDataTo(rtpBuffer, lenRTP, MSG_DONTWAIT, false)) {
 		_sendFailing = false;
 		return true;
 	}
+	sendFailed(_rtp);
+	return true;
+}
+
+void StreamClientOutputRtp::sendFailed(const SocketAttr &socket) {
 	// A temporary error (like a full network send buffer) should not end the stream,
 	// we just drop this datagram. Only when it keeps failing for too long we give up.
+	// A multicast stream has no client that ends it, so it waits longer and for every
+	// error, then a short network problem (like an unplugged cable) does not end it.
 	const int err = errno;
-	if (err == EAGAIN || err == ENOBUFS || err == ENOMEM || err == EINTR) {
+	const bool temporary = err == EAGAIN || err == ENOBUFS || err == ENOMEM || err == EINTR;
+	if (temporary || _multicast) {
 		static constexpr std::chrono::seconds MAX_TEMPORARY_SEND_FAILURE(5);
+		static constexpr std::chrono::seconds MAX_MULTICAST_SEND_FAILURE(30);
 		const auto now = std::chrono::steady_clock::now();
 		if (!_sendFailing) {
 			_sendFailing = true;
 			_sendFailingSince = now;
-			SI_LOG_INFO("Frontend: @#1, RTP/UDP temporarily unable to send data to @#2:@#3, dropping data", _feID,
-				_rtp.getIPAddressOfSocket(), _rtp.getSocketPort());
+			if (temporary) {
+				SI_LOG_INFO("Frontend: @#1, RTP/UDP temporarily unable to send data to @#2:@#3, dropping data", _feID,
+					socket.getIPAddressOfSocket(), socket.getSocketPort());
+			} else {
+				SI_LOG_PERROR("Frontend: @#1, Unable to send data to @#2:@#3, dropping data", _feID,
+					socket.getIPAddressOfSocket(), socket.getSocketPort());
+			}
 		}
-		if ((now - _sendFailingSince) < MAX_TEMPORARY_SEND_FAILURE) {
-			return true;
+		if ((now - _sendFailingSince) < (_multicast ? MAX_MULTICAST_SEND_FAILURE : MAX_TEMPORARY_SEND_FAILURE)) {
+			return;
 		}
 	}
 	if (!isSelfDestructing()) {
-		SI_LOG_ERROR("Frontend: @#1, Error sending RTP/UDP data to @#2:@#3", _feID,
-			_rtp.getIPAddressOfSocket(), _rtp.getSocketPort());
+		errno = err;
+		SI_LOG_PERROR("Frontend: @#1, Error sending data to @#2:@#3", _feID,
+			socket.getIPAddressOfSocket(), socket.getSocketPort());
 		selfDestruct();
 	}
-	return true;
 }
 
 void StreamClientOutputRtp::doWriteRTCPData(
@@ -215,9 +242,11 @@ void StreamClientOutputRtp::doWriteRTCPData(
 	std::memcpy(data.get() + srlen + sdeslen, app.get(), applen);
 
 	// send the RTCP/UDP packet
-	if (!_rtcp.sendDataTo(data.get(), len, 0)) {
-		if (!isSelfDestructing()) {
-			SI_LOG_ERROR("Frontend: @#1, Error sending RTCP/UDP data to @#2:@#3", _feID,
+	if (!_rtcp.sendDataTo(data.get(), len, 0, false)) {
+		if (_multicast) {
+			sendFailed(_rtcp);
+		} else if (!isSelfDestructing()) {
+			SI_LOG_PERROR("Frontend: @#1, Error sending RTCP/UDP data to @#2:@#3", _feID,
 				_ipAddressOfStream, _rtcp.getSocketPort());
 			selfDestruct();
 		}

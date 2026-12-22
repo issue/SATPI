@@ -42,6 +42,7 @@ Properties::Properties(
 	_versionString(satpi_version),
 	_xSatipM3U("channellist.m3u"),
 	_xmlDeviceDescriptionFile("desc.xml"),
+	_deviceID(1),
 	_appStartTime(std::time(nullptr)),
 	_exitApplication(false),
 	_restartApplication(false) {
@@ -179,6 +180,16 @@ void Properties::setRtspPort(const unsigned int rtspPort) {
 unsigned int Properties::getRtspPort() const {
 	base::MutexLock lock(_mutex);
 	return _rtspPort;
+}
+
+void Properties::setDeviceID(const unsigned int deviceID) {
+	base::MutexLock lock(_mutex);
+	_deviceID = deviceID;
+}
+
+unsigned int Properties::getDeviceID() const {
+	base::MutexLock lock(_mutex);
+	return _deviceID;
 }
 
 std::string Properties::getIpAddress() const {

@@ -66,7 +66,7 @@ bool toDeviceID(const std::string &text, unsigned int &value) {
 
 Server::Server(
 		const int ssdpTTL,
-		const Properties &properties) :
+		Properties &properties) :
 	XMLSupport(),
 	ThreadBase("SSDP Server"),
 	_properties(properties),
@@ -110,6 +110,7 @@ void Server::doFromXML(const std::string &xml) {
 	}
 	if (findXMLElement(xml, "deviceID", element) && StringConverter::toInt(element, value, 0, INT_MAX)) {
 		_deviceID = value;
+		_properties.setDeviceID(_deviceID);
 	}
 }
 
@@ -530,6 +531,7 @@ bool Server::sendByeBye(
 
 void Server::incrementDeviceID() {
 	++_deviceID;
+	_properties.setDeviceID(_deviceID);
 	notifyChanges();
 }
 

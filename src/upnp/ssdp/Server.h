@@ -45,7 +45,7 @@ class Server :
 		// =====================================================================
 	public:
 
-		Server(int ssdpTTL, const Properties& properties);
+		Server(int ssdpTTL, Properties& properties);
 
 		virtual ~Server();
 
@@ -139,7 +139,7 @@ class Server :
 		base::LogThrottle _searchLog;
 
 		base::Mutex _mutex;
-		const Properties &_properties;
+		Properties &_properties;
 		std::string _xmlDeviceDescriptionFile;
 		std::string _location;
 		std::size_t _announceTimeSec;

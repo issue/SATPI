@@ -263,12 +263,12 @@
 		return false;
 	}
 
-	bool SocketAttr::sendDataTo(const void *buf, std::size_t len, int flags) {
+	bool SocketAttr::sendDataTo(const void *buf, std::size_t len, int flags, const bool logError) {
 		if (::sendto(_fd, buf, len, flags, reinterpret_cast<sockaddr *>(&_addr),
 				   sizeof(_addr)) == -1) {
 			const int err = errno;
 			// A temporary error is only reported to the caller, it decides what to do with it
-			if (err != EAGAIN && err != ENOBUFS && err != ENOMEM && err != EINTR) {
+			if (logError && err != EAGAIN && err != ENOBUFS && err != ENOMEM && err != EINTR) {
 				SI_LOG_PERROR("sendto (fd: @#1)", _fd);
 			}
 			// Make sure the caller can still inspect the original error

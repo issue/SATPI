@@ -223,6 +223,7 @@ void HttpcServer::processStreamingRequest(SocketClient &client) {
 	} else {
 		const auto [stream, streamClient] = _streamManager.findStreamAndClientFor(client);
 		if (stream != nullptr) {
+			streamClient->setDeviceID(_properties.getDeviceID());
 			stream->processStreamingRequest(client, streamClient);
 
 			// Check the Method
